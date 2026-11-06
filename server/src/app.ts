@@ -1,0 +1,86 @@
+// ============================================================
+// app.ts — Express Application Setup
+// ============================================================
+// This file creates and configures the Express app. It sets up:
+//   1. Middleware (JSON parsing, cookies, CORS)
+//   2. Routes (auth, health check)
+//   3. Global error handler (catches any unhandled errors)
+// The app is exported so server.ts can start listening on a port.
+// ============================================================
+
+import express from "express";         // the Express framework
+import cookieParser from "cookie-parser"; // middleware to parse cookies from requests
+import cors from "cors";              // middleware to allow cross-origin requests
+
+import authRoutes from "./routes/authRoutes.js"; // our authentication routes
+
+// ---- Import types for the error handler ----
+import { Request, Response, NextFunction } from "express";
+
+// ---- Create the Express application ----
+const app = express();
+
+// ============================================================
+// MIDDLEWARE — Functions that process every request
+// ============================================================
+
+// Parse JSON request bodies (e.g., { "email": "...", "password": "..." })
+// limit: "20kb" prevents someone from sending a massive payload to crash our server
+app.use(express.json({ limit: "20kb" }));
+
+// Parse cookies from the Cookie header and make them available as req.cookies
+// This is needed because we store our JWT token in an httpOnly cookie
+app.use(cookieParser());
+
+// Enable CORS (Cross-Origin Resource Sharing)
+// Our React frontend runs on localhost:5173 (Vite's default port)
+// Without CORS, the browser blocks requests from the frontend to our API
+app.use(
+  cors({
+    origin: "http://localhost:5173", // allow requests from our React frontend
+    credentials: true,               // allow cookies to be sent cross-origin
+  })
+);
+
+// ============================================================
+// ROUTES — URL paths mapped to handler functions
+// ============================================================
+
+// Health check route — quick way to test if the server is running
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "ScamSense API is running",
+  });
+});
+
+// Mount authentication routes under /api/auth
+// This means:
+//   POST /api/auth/register
+//   POST /api/auth/login
+//   POST /api/auth/logout
+//   GET  /api/auth/me
+app.use("/api/auth", authRoutes);
+
+// ============================================================
+// GLOBAL ERROR HANDLER — Catches any unhandled errors
+// ============================================================
+// Express 5 automatically catches errors thrown in async route handlers
+// and passes them here. This middleware MUST have exactly 4 parameters
+// (err, req, res, next) — that's how Express knows it's an error handler.
+// ============================================================
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  // Log the full error to the server console for debugging
+  console.error("🔥 Unhandled Error:", err.message);
+  console.error(err.stack); // print the full stack trace
+
+  // Send a generic error response to the client
+  // Never expose internal error details in production!
+  res.status(500).json({
+    success: false,
+    message: "Something went wrong on the server. Please try again later.",
+  });
+});
+
+// ---- Export the configured app ----
+export default app;
