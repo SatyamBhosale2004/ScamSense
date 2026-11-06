@@ -1,4 +1,3 @@
-
 # ScamSense — API Contract
 
 ## 1. Base URL
@@ -9,119 +8,110 @@ API prefix: `/api`
 
 All request and response bodies use JSON unless otherwise specified.
 
+---
+
 ## 2. Authentication
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | /api/auth/register | Register a user |
-| POST | /api/auth/login | Login |
-| POST | /api/auth/logout | Logout |
-| GET | /api/auth/me | Get current user and role |
+| Method | Endpoint | Protection | Allowed Roles | Description |
+|---|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | Guest | Register new user account |
+| `POST` | `/api/auth/login` | Public | Guest / All | Login & receive `httpOnly` JWT cookie |
+| `POST` | `/api/auth/logout` | Public | Logged-in | Clear JWT session cookie |
+| `GET` | `/api/auth/me` | Protected | `user`, `admin` | Get current user profile and role |
 
 Roles:
-- USER
-- CONTENT_MANAGER
+- `user` (Regular student/visitor)
+- `admin` (Content Manager / Platform Administrator)
 
-Public registration always creates USER accounts.
+---
 
-## 3. Scam Analysis
+## 3. Educational Articles
+
+| Method | Endpoint | Protection | Allowed Roles | Description |
+|---|---|---|---|---|
+| `GET` | `/api/articles` | Public | All | List articles (optional `?category=` and `?search=`) |
+| `GET` | `/api/articles/:id` | Public | All | Get full article details |
+| `POST` | `/api/articles` | Protected | `admin` | Create new article |
+| `PUT` | `/api/articles/:id` | Protected | `admin` | Update article |
+| `DELETE` | `/api/articles/:id` | Protected | `admin` | Delete article |
+
+---
+
+## 4. Quizzes & Interactive Learning
+
+### User / Public Endpoints
+| Method | Endpoint | Protection | Allowed Roles | Description |
+|---|---|---|---|---|
+| `GET` | `/api/quizzes` | Public | All | List all active quizzes with question count |
+| `GET` | `/api/quizzes/:id` | Public | All | Get quiz questions & choices (correct answers hidden) |
+| `POST` | `/api/quizzes/:id/attempts` | Protected | `user`, `admin` | Submit answers, receive score & feedback |
+| `POST` | `/api/quizzes/:id/submit` | Protected | `user`, `admin` | Alias for submission |
+| `GET` | `/api/quizzes/attempts/my` | Protected | `user`, `admin` | Get own past quiz attempts |
+| `GET` | `/api/quiz-attempts` | Protected | `user`, `admin` | Alias for own quiz attempts |
+
+> **Anti-Cheat Note:** `GET /api/quizzes/:id` never delivers `is_correct` flags or explanations to clients prior to submission. Scoring and validation are strictly performed server-side.
+
+### Admin / Content Manager Endpoints
+| Method | Endpoint | Protection | Allowed Roles | Description |
+|---|---|---|---|---|
+| `GET` | `/api/quizzes/:id/admin` | Protected | `admin` | Get quiz with `is_correct` flags for editing |
+| `POST` | `/api/quizzes` | Protected | `admin` | Create a new quiz topic |
+| `PUT` | `/api/quizzes/:id` | Protected | `admin` | Update quiz title, description, category |
+| `DELETE` | `/api/quizzes/:id` | Protected | `admin` | Delete quiz (cascades to questions & options) |
+| `POST` | `/api/quizzes/:id/questions` | Protected | `admin` | Add question with choices |
+| `PUT` | `/api/quizzes/questions/:qid` | Protected | `admin` | Update question text, explanation, choices |
+| `DELETE` | `/api/quizzes/questions/:qid` | Protected | `admin` | Delete question |
+
+---
+
+## 5. Scam Analysis (Planned for Phase 4)
 
 ### POST /api/analyze
 
 Public endpoint. Authenticated scans are saved to personal history; guest scans are not saved.
 
 Request:
-
+```json
 {
   "text": "Suspicious message goes here"
 }
+```
 
-Proposed response:
-
+Response:
+```json
 {
   "success": true,
   "analysisStatus": "COMPLETE",
   "riskScore": 65,
   "verdict": "SUSPICIOUS",
-  "llm": {
-    "status": "COMPLETE",
-    "assessment": "SUSPICIOUS",
-    "summary": "Suspicious contextual indicators found."
-  },
-  "rules": {
-    "status": "COMPLETE",
-    "findings": []
-  },
-  "google": {
-    "status": "NO_MATCH",
-    "threats": []
-  }
+  "findings": []
 }
+```
 
-The score is a backend-generated heuristic, not a scientifically calibrated probability.
+---
 
-Possible external-check statuses:
-- COMPLETE
-- NO_MATCH
-- THREAT_FOUND
-- NOT_APPLICABLE
-- UNAVAILABLE
-
-An unavailable service must not be reported as safe.
-
-## 4. Scan History
+## 6. Scan History (Planned for Phase 4)
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /api/scans | Get own scan history |
-| GET | /api/scans/:id | Get scan details |
-| DELETE | /api/scans/:id | Delete own scan |
+| GET | `/api/scans` | Get own scan history |
+| GET | `/api/scans/:id` | Get scan details |
+| DELETE | `/api/scans/:id` | Delete own scan |
 
-Only authenticated users can access their own history.
+---
 
-## 5. Quiz
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | /api/quizzes | List active quizzes |
-| GET | /api/quizzes/:id | Get quiz questions and public options |
-| POST | /api/quizzes/:id/attempts | Submit answers |
-| GET | /api/quiz-attempts | Get own quiz history |
-
-Correct answers must never be returned before submission.
-
-The backend calculates scores.
-
-## 6. Quiz Management
-
-Only CONTENT_MANAGER can access these endpoints.
+## 7. Contact (Planned for Phase 3)
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | /api/editor/quizzes | Create quiz |
-| PUT | /api/editor/quizzes/:id | Update quiz |
-| DELETE | /api/editor/quizzes/:id | Delete/deactivate quiz |
-| POST | /api/editor/quizzes/:id/questions | Add question |
-| PUT | /api/editor/questions/:id | Update question |
-| DELETE | /api/editor/questions/:id | Delete question |
-| POST | /api/editor/questions/:id/options | Add option |
-| PUT | /api/editor/options/:id | Update option |
-| DELETE | /api/editor/options/:id | Delete option |
+| POST | `/api/contact` | Submit contact message |
 
-## 7. Contact
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | /api/contact | Submit contact message |
+---
 
 ## 8. General API Rules
 
-- Use appropriate HTTP status codes.
-- Validate all incoming data on the backend.
-- Return consistent JSON responses.
+- Use appropriate HTTP status codes (200, 201, 400, 401, 403, 404, 409, 500).
+- Validate all incoming data on the backend using Zod.
+- Return consistent JSON responses: `{ success: boolean, message: string, data?: any }`.
 - Never expose passwords or session secrets.
-- Verify ownership before returning or deleting personal records.
-- Enforce role permissions in Express middleware.
-- Keep external API keys on the backend.
-
-Note: This is the initial API contract. Changes must be agreed upon before implementation.
+- Verify ownership and enforce role permissions in Express middleware.

@@ -3,7 +3,7 @@
 // ============================================================
 // This file creates and configures the Express app. It sets up:
 //   1. Middleware (JSON parsing, cookies, CORS)
-//   2. Routes (auth, health check)
+//   2. Routes (auth, articles, quizzes, health check)
 //   3. Global error handler (catches any unhandled errors)
 // The app is exported so server.ts can start listening on a port.
 // ============================================================
@@ -12,7 +12,11 @@ import express from "express";         // the Express framework
 import cookieParser from "cookie-parser"; // middleware to parse cookies from requests
 import cors from "cors";              // middleware to allow cross-origin requests
 
-import authRoutes from "./routes/authRoutes.js"; // our authentication routes
+import authRoutes from "./routes/authRoutes.js";       // our authentication routes
+import articleRoutes from "./routes/articleRoutes.js"; // educational articles routes
+import quizRoutes from "./routes/quizRoutes.js";       // quiz and questions routes
+import { getUserQuizAttempts } from "./controllers/quizController.js"; // user quiz attempts
+import { authenticate } from "./middleware/authMiddleware.js";         // auth middleware
 
 // ---- Import types for the error handler ----
 import { Request, Response, NextFunction } from "express";
@@ -55,12 +59,37 @@ app.get("/api/health", (_req, res) => {
 });
 
 // Mount authentication routes under /api/auth
-// This means:
 //   POST /api/auth/register
 //   POST /api/auth/login
 //   POST /api/auth/logout
 //   GET  /api/auth/me
 app.use("/api/auth", authRoutes);
+
+// Mount article routes under /api/articles (Content Manager CRUD + Public browsing)
+//   GET    /api/articles       (Public)
+//   GET    /api/articles/:id   (Public)
+//   POST   /api/articles       (Admin only)
+//   PUT    /api/articles/:id   (Admin only)
+//   DELETE /api/articles/:id   (Admin only)
+app.use("/api/articles", articleRoutes);
+
+// Mount quiz routes under /api/quizzes (Content Manager CRUD + Quiz player & grading)
+//   GET    /api/quizzes                (Public)
+//   GET    /api/quizzes/:id            (Public/User: hidden answers)
+//   GET    /api/quizzes/:id/admin      (Admin only: with answers)
+//   POST   /api/quizzes/:id/attempts   (User only: submit & grade)
+//   GET    /api/quizzes/attempts/my    (User only: own history)
+//   POST   /api/quizzes                (Admin only)
+//   PUT    /api/quizzes/:id            (Admin only)
+//   DELETE /api/quizzes/:id            (Admin only)
+//   POST   /api/quizzes/:id/questions  (Admin only)
+//   PUT    /api/quizzes/questions/:qid (Admin only)
+//   DELETE /api/quizzes/questions/:qid (Admin only)
+app.use("/api/quizzes", quizRoutes);
+
+// Convenience alias endpoint for quiz attempts matching API_CONTRACT.md
+//   GET  /api/quiz-attempts
+app.get("/api/quiz-attempts", authenticate, getUserQuizAttempts);
 
 // ============================================================
 // GLOBAL ERROR HANDLER — Catches any unhandled errors
