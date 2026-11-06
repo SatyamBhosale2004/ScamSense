@@ -89,6 +89,43 @@ export const authenticate = (
 };
 
 // ============================================================
+// optionalAuthenticate — Populates req.user IF a valid token exists
+// ============================================================
+// Unlike authenticate(), this middleware NEVER blocks the request.
+// If the user is logged in, req.user is set.
+// If the user is a guest, req.user remains undefined and next() is called.
+// This is used for endpoints like POST /api/analyze that work for both!
+// ============================================================
+export const optionalAuthenticate = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  // Check if a token exists in cookies
+  const token = req.cookies?.token as string | undefined;
+
+  if (!token) {
+    // No token — proceed as guest
+    return next();
+  }
+
+  try {
+    // Try to verify the token
+    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    req.user = {
+      id: decoded.id,
+      email: decoded.email,
+      role: decoded.role,
+    };
+  } catch (error) {
+    // Invalid/expired token — proceed as guest without error
+    req.user = undefined;
+  }
+
+  next();
+};
+
+// ============================================================
 // authorize — Checks if the user has the required role
 // ============================================================
 // Usage: authorize("admin") or authorize("admin", "user")

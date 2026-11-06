@@ -1,0 +1,82 @@
+[
+  {
+    "id": 1,
+    "label": "SUSPICIOUS",
+    "category": "Bank KYC Phishing",
+    "text": "Dear customer, your HDFC bank account is suspended due to PAN card not linked. Click http://hdfc-pan-update.xyz to update immediately within 24 hours.",
+    "expected_verdict": "SUSPICIOUS",
+    "notes": "Triggers 'Urgent Account / Service Threat' regex. URL is extracted and submitted to Google Safe Browsing (verdict elevates to HIGH_RISK only if Google confirms the threat; remains SUSPICIOUS otherwise)."
+  },
+  {
+    "id": 2,
+    "label": "SUSPICIOUS",
+    "category": "Electricity Bill Scam",
+    "text": "Dear Consumer, your electricity power will be disconnected tonight at 9:30 PM from the electric office because your previous month bill was not updated. Please immediately contact our power officer Mr. Sharma on 9876543210.",
+    "expected_verdict": "SUSPICIOUS",
+    "notes": "Classic Indian electricity disconnection phishing using artificial urgency. Triggers 'Urgent Account / Service Threat' regex without any URLs."
+  },
+  {
+    "id": 3,
+    "label": "SUSPICIOUS",
+    "category": "Lottery / Lucky Draw",
+    "text": "Congratulations! You won Rs 25,00,000 in KBC Lucky Draw contest! To claim your cash prize, share your bank account details and pay processing fee via bit.ly/kbc-prize.",
+    "expected_verdict": "SUSPICIOUS",
+    "notes": "Triggers 'Fake Lottery / Prize Claim' regex. Contains extracted link bit.ly/kbc-prize."
+  },
+  {
+    "id": 4,
+    "label": "UNSUPPORTED",
+    "category": "Remote Access App Scam (Unsupported Scope)",
+    "text": "Hello, customer care here. To resolve your failed refund, please install AnyDesk or TeamViewer on your phone and share the 9-digit code with our technician.",
+    "expected_verdict": "SAFE",
+    "notes": "Demonstrates analyzer limitations: Remote-access software fraud (AnyDesk/TeamViewer) falls outside the 5 predefined regex patterns and has no URLs. Result is SAFE in our simple system, showing why the response includes a disclaimer that SAFE is not a guarantee of authenticity."
+  },
+  {
+    "id": 5,
+    "label": "SUSPICIOUS",
+    "category": "UPI QR Code Scam",
+    "text": "I am sending you Rs 5000 advance payment for your sofa. Scan this QR code and enter your UPI PIN to receive the money instantly.",
+    "expected_verdict": "SUSPICIOUS",
+    "notes": "Triggers 'UPI QR / PIN Misconception' regex (exploits myth that entering PIN is needed to receive money)."
+  },
+  {
+    "id": 6,
+    "label": "SUSPICIOUS",
+    "category": "Part-Time Job Offer with Upfront Fee",
+    "text": "Part-time job liking videos and rating hotels! Earn Rs 5000 daily from home. Registration fee required to start.",
+    "expected_verdict": "SUSPICIOUS",
+    "notes": "Corrected to match Rule 4 ('part-time job liking', 'Earn Rs 5000 daily', and 'Registration fee')."
+  },
+  {
+    "id": 7,
+    "label": "UNVERIFIED",
+    "category": "Generic Notice with Unverified Link",
+    "text": "Important notice regarding your parcel delivery. Action required immediately or shipment will be returned. Check tracking: cutt.ly/delivery-track",
+    "expected_verdict": "UNVERIFIED",
+    "notes": "Contains extracted URL cutt.ly/delivery-track without triggering any of the 5 scam regex patterns. If Google API is unconfigured or unavailable, verdict is UNVERIFIED (URL cannot be confirmed safe). If Google check passes with no threats, verdict is SAFE; if Google flags threat, verdict is HIGH_RISK."
+  },
+  {
+    "id": 8,
+    "label": "SAFE",
+    "category": "Legitimate Bank Transaction Alert",
+    "text": "Rs 1,250.00 debited from A/C XX4521 on 06-Nov-26 at Swiggy. Available balance: Rs 14,320. If not done by you, forward this SMS to 9223008333 to block card.",
+    "expected_verdict": "SAFE",
+    "notes": "Standard transactional notification from bank without credential requests or malicious links."
+  },
+  {
+    "id": 9,
+    "label": "SAFE",
+    "category": "Legitimate Service OTP with Safety Warning",
+    "text": "482910 is your OTP for Zomato login. Valid for 5 minutes. Do not share your OTP with anyone, including delivery partners.",
+    "expected_verdict": "SAFE",
+    "notes": "Contains 'share your OTP' which matches Rule 1, but activates the safety exception pattern 'Do not share your OTP', resulting in a clean SAFE verdict."
+  },
+  {
+    "id": 10,
+    "label": "SAFE",
+    "category": "Normal Meeting Reminder",
+    "text": "Hi Satyam, reminder for our CDAC project review tomorrow morning at 10:30 AM in Lab 3. Please bring your laptop with the ScamSense repo.",
+    "expected_verdict": "SAFE",
+    "notes": "Normal collegiate communication without threat indicators."
+  }
+]

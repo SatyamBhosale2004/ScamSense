@@ -542,6 +542,442 @@ Because our database uses `ON DELETE CASCADE`, MySQL automatically cleans up all
 
 ---
 
+## How to Test Phase 3: Contact Us Module
+
+The Contact Us module enables public visitors to submit inquiries or scam reports, and administrators to review and manage resolution workflows.
+
+---
+
+### Test 23: Submit a Contact Inquiry (Public)
+Any visitor or registered user can submit a message without logging in!
+```
+POST http://localhost:5000/api/contact
+Content-Type: application/json
+
+{
+  "name": "Amit Deshmukh",
+  "email": "amit.d@example.com",
+  "subject": "Suspicious Part-time Job Offer on Telegram",
+  "message": "I received a message offering Rs 4000/day for writing reviews on Google Maps. They are now asking for a security deposit of Rs 1500. Is this a known scam?"
+}
+```
+Expected: `201 Created`
+```json
+{
+  "success": true,
+  "message": "Thank you for reaching out. Your message has been received.",
+  "data": {
+    "id": 3,
+    "name": "Amit Deshmukh",
+    "email": "amit.d@example.com",
+    "subject": "Suspicious Part-time Job Offer on Telegram",
+    "status": "new"
+  }
+}
+```
+Notice: The newly created message automatically has `status: "new"`.
+
+---
+
+### Test 24: View All Contact Messages (Admin Only)
+Ensure Admin is logged in (`admin@scamsense.com` via Test 6):
+```
+GET http://localhost:5000/api/contact
+```
+Expected: `200 OK`
+```json
+{
+  "success": true,
+  "message": "Contact messages retrieved successfully",
+  "data": [
+    {
+      "id": 3,
+      "name": "Amit Deshmukh",
+      "email": "amit.d@example.com",
+      "subject": "Suspicious Part-time Job Offer on Telegram",
+      "message": "...",
+      "status": "new",
+      "created_at": "..."
+    },
+    ...
+  ]
+}
+```
+Notice: Ordered with the newest inquiries at the top (`ORDER BY created_at DESC`).
+
+---
+
+### Test 25: Filter by Status and Search Keyword (Admin Only)
+Filter for only unread/new messages:
+```
+GET http://localhost:5000/api/contact?status=new
+```
+Expected: Returns only messages where `status === "new"`.
+
+Search across name, email, subject, or message:
+```
+GET http://localhost:5000/api/contact?search=telegram
+```
+Expected: Returns messages containing the word "telegram".
+
+---
+
+### Test 26: Update Message Status (Admin Only)
+Mark the inquiry as `read` or `resolved`:
+```
+PATCH http://localhost:5000/api/contact/3/status
+Content-Type: application/json
+
+{
+  "status": "resolved"
+}
+```
+Expected: `200 OK`
+```json
+{
+  "success": true,
+  "message": "Message status updated to 'resolved' successfully",
+  "data": {
+    "id": 3,
+    "status": "resolved"
+  }
+}
+```
+
+---
+
+### Test 27: Delete a Contact Inquiry (Admin Only)
+Ensure Admin is logged in:
+```
+DELETE http://localhost:5000/api/contact/3
+```
+Expected: `200 OK` — `{"success": true, "message": "Contact message deleted successfully"}`.
+
+---
+
+### Test 28: Security Check — Non-Admin Access Denied
+Log out or log in as a normal user (`satyam@example.com`), then attempt to view the contact inbox:
+```
+GET http://localhost:5000/api/contact
+```
+Expected:
+- If logged out: `401 Unauthorized` (`"Not authenticated. Please log in first."`)
+- If logged in as regular user: `403 Forbidden` (`"Forbidden. You do not have permission to access this resource."`)
+*This confirms private user inquiries cannot be accessed by anyone other than platform administrators.*
+
+---
+
+## How to Test Phase 4: Scam Analyzer (Regex Patterns + Google Safe Browsing v5)
+
+The Scam Analyzer checks message text using **5 predefined regex scam patterns** and checks any extracted URLs against **Google Safe Browsing API v5**.
+
+---
+
+### Step 0: Database Migration for Existing MySQL Instances
+
+If your database already exists from Phases 1–3, the `scans` table needs to be created.
+Execute the migration script in MySQL Command Line Client or MySQL Workbench:
+
+```sql
+SOURCE d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/db/migrations/phase4_create_scans.sql;
+```
+
+Or run the SQL directly:
+```sql
+USE scamsense_db;
+
+CREATE TABLE IF NOT EXISTS scans (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  user_id          INT NOT NULL,
+  message_text     TEXT NOT NULL,
+  verdict          ENUM('SAFE', 'SUSPICIOUS', 'HIGH_RISK', 'UNVERIFIED') NOT NULL,
+  matched_patterns TEXT NOT NULL,
+  created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+```
+
+To verify the table was created properly:
+```sql
+SHOW TABLES;
+DESCRIBE scans;
+```
+
+---
+
+### Step 0.1: (Optional) Google Safe Browsing API Key Setup
+- Obtain a free API key at [Google Cloud Console](https://console.cloud.google.com/) -> Enable **Safe Browsing API**.
+- Add it to `server/.env`:
+  ```env
+  GOOGLE_SAFE_BROWSING_API_KEY=your_actual_google_api_key_here
+  ```
+- *Note:* If left blank or not configured, the system automatically marks Google status as `"NOT_CONFIGURED"`, unchecked URLs as `isThreat: null`, and marks messages containing URLs with no regex findings as `"UNVERIFIED"`.
+
+---
+
+### Test 1: Normal Message (No Suspicious Pattern or URL) — SAFE
+Test with a regular collegial message:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Hi Satyam, reminder for our CDAC project review tomorrow morning at 10:30 AM in Lab 3. Please bring your laptop with the ScamSense repo."
+}
+```
+**Expected Response:** `200 OK`
+- `verdict`: `"SAFE"`
+- `regexFindings`: `[]` (Empty)
+- `extractedUrls`: `[]` (Empty)
+- `googleSafeBrowsing.status`: `"NOT_APPLICABLE"`
+- `disclaimer`: `"SAFE indicates that no known scam indicators were detected; it is not a guarantee that the message is genuine."`
+
+---
+
+### Test 2: Credential / OTP Request Message — SUSPICIOUS
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Dear customer, your bank account is suspended. Please share your OTP and enter your UPI PIN immediately to verify identity."
+}
+```
+**Expected Response:** `200 OK`
+- `verdict`: `"SUSPICIOUS"`
+- `regexFindings`: Contains `"Credential / OTP Request"` and `"Urgent Account / Service Threat"`.
+
+---
+
+### Test 3: Legitimate OTP Warning (Safety Exception) — SAFE
+Test that a legitimate bank warning message does NOT trigger a false alarm:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "482910 is your OTP for Zomato login. Valid for 5 minutes. Do not share your OTP with anyone, including delivery partners."
+}
+```
+**Expected Response:** `200 OK`
+- `verdict`: `"SAFE"`
+- `regexFindings`: `[]` (The safety exception skipped the credential rule because the message warns NOT to share).
+
+---
+
+### Test 4: Fake Lottery / Prize Claim Message — SUSPICIOUS
+Test with a fake lottery/prize claim:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Congratulations! You won Rs 25,00,000 in KBC Lucky Draw! Call us to claim cash prize."
+}
+```
+**Expected Response:** `200 OK`
+- `verdict`: `"SUSPICIOUS"`
+- `regexFindings`: Contains `"Fake Lottery / Prize Claim"`.
+
+---
+
+### Test 5: Matching Job-Offer Message — SUSPICIOUS
+Test with a part-time job upfront fee scam:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Part-time job liking videos and rating hotels! Earn Rs 5000 daily from home. Registration fee required to start."
+}
+```
+**Expected Response:** `200 OK`
+- `verdict`: `"SUSPICIOUS"`
+- `regexFindings`: Contains `"Job Offer / Upfront Fee Scam"`.
+
+---
+
+### Test 6: Google Official Malware Test URL — HIGH_RISK
+Google provides official documented test URLs for Safe Browsing verification:
+- Test Phishing URL: `http://testsafebrowsing.appspot.com/s/phishing.html`
+- Test Malware URL: `http://testsafebrowsing.appspot.com/s/malware.html`
+
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Important notice: review security alert at http://testsafebrowsing.appspot.com/s/phishing.html"
+}
+```
+**Expected Response:** `200 OK`
+*(When `GOOGLE_SAFE_BROWSING_API_KEY` is configured in `.env`)*:
+- `verdict`: `"HIGH_RISK"`
+- `googleSafeBrowsing.hasUnsafeUrl`: `true`
+- `googleSafeBrowsing.urlsChecked`: Lists the test URL with `isThreat: true` and `threatDetails: "SOCIAL_ENGINEERING"` (or `"MALWARE"`).
+
+*(Note: If no Google API key is configured in `.env`, the verdict will be `"UNVERIFIED"` as shown in Test 8).*
+
+---
+
+### Test 7: Ordinary Safe URL (Successful Google Check) — SAFE
+Test with a clean, reputable URL:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Read more about cybersecurity fundamentals on https://www.wikipedia.org for your research."
+}
+```
+**Expected Response:** `200 OK`
+*(When `GOOGLE_SAFE_BROWSING_API_KEY` is configured in `.env`)*:
+- `verdict`: `"SAFE"`
+- `googleSafeBrowsing.status`: `"CHECK_COMPLETED"`
+- `googleSafeBrowsing.hasUnsafeUrl`: `false`
+- `googleSafeBrowsing.urlsChecked`: Lists `https://www.wikipedia.org` with `isThreat: false`.
+
+---
+
+### Test 8: Google Unavailable / Not Configured (URL Present, No Regex Match) — UNVERIFIED
+When `GOOGLE_SAFE_BROWSING_API_KEY` is empty in `.env`:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Check out our conference schedule on https://www.example.com/schedule"
+}
+```
+**Expected Response:** `200 OK`
+- `verdict`: `"UNVERIFIED"`
+- `extractedUrls`: `["https://www.example.com/schedule"]`
+- `googleSafeBrowsing.status`: `"NOT_CONFIGURED"`
+- `googleSafeBrowsing.urlsChecked`: `[{ "url": "https://www.example.com/schedule", "isThreat": null }]`
+- `note`: Clearly explains that links could not be verified by Google Safe Browsing and should not be assumed safe.
+
+---
+
+### Test 9: Guest Scan (Verify That It Is NOT Saved)
+Ensure you are logged out (no cookies in Postman), then send:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Guest test message asking to verify your netbanking password."
+}
+```
+**Expected Response:** `200 OK`
+- `"scanId": null`
+- Result is returned immediately, but **nothing is saved to the database**.
+
+---
+
+### Test 10: Authenticated User Scan (Verify That It IS Saved)
+First, log in as regular user (`satyam@example.com`):
+```http
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "satyam@example.com",
+  "password": "Test@123"
+}
+```
+Then run the analysis while your login cookie is active:
+```http
+POST http://localhost:5000/api/analyze
+Content-Type: application/json
+
+{
+  "text": "Dear user, update KYC immediately or electricity connection will be disconnected."
+}
+```
+**Expected Response:** `200 OK`
+- `"scanId": 1` (Returns a numeric primary key ID!)
+- The scan is automatically saved to the MySQL `scans` table under `satyam`'s user ID.
+
+---
+
+### Test 11: Fetch Personal Scan History
+While logged in as `satyam@example.com`:
+```http
+GET http://localhost:5000/api/scans
+```
+**Expected Response:** `200 OK`
+- Returns an array of past scans belonging to this user with `id`, `message_text`, `verdict`, and `created_at`.
+
+---
+
+### Test 12: Fetch Individual Scan Record
+Fetch the scan by its numeric ID (e.g. 1):
+```http
+GET http://localhost:5000/api/scans/1
+```
+**Expected Response:** `200 OK`
+- Returns full scan report including parsed regex findings, URLs, and Google check results.
+
+---
+
+### Test 13: Delete a Scan Record
+Delete the scan record:
+```http
+DELETE http://localhost:5000/api/scans/1
+```
+**Expected Response:** `200 OK`
+```json
+{
+  "success": true,
+  "message": "Scan record deleted successfully"
+}
+```
+
+---
+
+### Test 14: Security Ownership Check (User A Accessing User B's Scan) — 403 Forbidden
+1. Log in as a different user (e.g. `admin@scamsense.com` via `POST /api/auth/login`).
+2. Run a scan to create a record (returns e.g. `scanId: 2`).
+3. Now log in as `satyam@example.com` (user 1) and try to access scan 2:
+   ```http
+   GET http://localhost:5000/api/scans/2
+   ```
+**Expected Response:** `403 Forbidden`
+```json
+{
+  "success": false,
+  "message": "Forbidden. You do not have permission to view this scan record."
+}
+```
+*Security verification passed: A user cannot view or delete another user's scan records!*
+
+---
+
+### SQL Queries to Verify Saved Scans in MySQL
+
+Run these queries in MySQL Command Line Client to verify scan records:
+
+```sql
+USE scamsense_db;
+
+-- 1. View all saved scans with user email:
+SELECT s.id, s.user_id, u.email, s.verdict, s.created_at
+FROM scans s
+JOIN users u ON s.user_id = u.id
+ORDER BY s.id DESC;
+
+-- 2. Verify that guest scans were never saved (count should be 0):
+SELECT COUNT(*) AS orphan_scans FROM scans WHERE user_id IS NULL;
+
+-- 3. Check the most recent scan details:
+SELECT id, user_id, message_text, verdict, matched_patterns, created_at 
+FROM scans 
+ORDER BY id DESC 
+LIMIT 1;
+```
+
+---
+
 ## Git Workflow (Working in Branches)
 
 ### Daily Workflow
@@ -557,7 +993,7 @@ git status
 git add .
 
 # 4. Commit with a clear message
-git commit -m "feat: complete Phase 2 content manager - quiz and articles CRUD"
+git commit -m "feat: complete Phase 4 scam analyzer - regex engine and Google Safe Browsing integration"
 
 # 5. Push to your branch
 git push origin your-branch-name
@@ -571,9 +1007,9 @@ git push origin your-branch-name
 |-------|---------------|--------|
 | **1. AUTH** | Register, Login, Logout, JWT, RBAC | ✅ Done |
 | **2. Content Manager** | Admin CRUD for Quiz questions + Articles + Anti-cheat grading | ✅ Done |
-| **3. Contact Us** | Contact form submission + admin review status | ⏳ Next |
-| **4. Analyze Regex** | Message analysis with regex patterns + risk score | ⬜ Pending |
-| **5. Frontend Static** | Responsive Navbar, Footer, Home page, About Us | ⬜ Pending |
+| **3. Contact Us** | Contact form submission + admin review status | ✅ Done |
+| **4. Analyze Regex** | Message analysis with regex patterns + Google Safe Browsing + Scan history | ✅ Done |
+| **5. Frontend Static** | Responsive Navbar, Footer, Home page, About Us | ⏳ Next |
 | **6. Frontend Dynamic** | Auth Context, Login/Register UI, Quiz UI, Admin Dashboard | ⬜ Pending |
 
 ---
@@ -611,6 +1047,23 @@ git push origin your-branch-name
 | POST | `/api/quizzes/:id/questions` | Yes | admin | Add question with choices |
 | PUT | `/api/quizzes/questions/:qid` | Yes | admin | Update question & choices |
 | DELETE | `/api/quizzes/questions/:qid` | Yes | admin | Delete question |
+
+### Contact Us (Phase 3 ✅)
+| Method | Endpoint | Auth? | Role | Description |
+|---|---|---|---|---|
+| POST | `/api/contact` | No | All | Submit contact inquiry or fraud report |
+| GET | `/api/contact` | Yes | admin | View all inquiries (`?status=` / `?search=`) |
+| GET | `/api/contact/:id` | Yes | admin | View single inquiry details |
+| PATCH | `/api/contact/:id/status` | Yes | admin | Update inquiry status (`new`/`read`/`resolved`) |
+| DELETE | `/api/contact/:id` | Yes | admin | Delete inquiry |
+
+### Scam Analyzer & History (Phase 4 ✅)
+| Method | Endpoint | Auth? | Role | Description |
+|---|---|---|---|---|
+| POST | `/api/analyze` | No | All | Analyze message via regex heuristics & Google Safe Browsing |
+| GET | `/api/scans` | Yes | user, admin | View personal scan history |
+| GET | `/api/scans/:id` | Yes | user, admin | View full scan details by ID |
+| DELETE | `/api/scans/:id` | Yes | user, admin | Delete scan from history |
 
 ---
 

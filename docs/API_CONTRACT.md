@@ -64,11 +64,11 @@ Roles:
 
 ---
 
-## 5. Scam Analysis (Planned for Phase 4)
+## 5. Scam Analysis Engine
 
 ### POST /api/analyze
 
-Public endpoint. Authenticated scans are saved to personal history; guest scans are not saved.
+Public endpoint with `optionalAuthenticate`. Guest scans are analyzed on the fly (not saved); authenticated user scans are automatically saved to their personal scan history.
 
 Request:
 ```json
@@ -81,30 +81,64 @@ Response:
 ```json
 {
   "success": true,
-  "analysisStatus": "COMPLETE",
-  "riskScore": 65,
-  "verdict": "SUSPICIOUS",
-  "findings": []
+  "message": "Analysis completed successfully",
+  "scanId": 1,
+  "data": {
+    "verdict": "SUSPICIOUS",
+    "regexFindings": [
+      {
+        "patternName": "Urgent Account / Service Threat",
+        "matchedText": "account is suspended",
+        "explanation": "Scammers create artificial urgency or panic so you click links or call numbers without thinking."
+      }
+    ],
+    "extractedUrls": ["http://sbi-kyc-update.xyz"],
+    "googleSafeBrowsing": {
+      "status": "NOT_CONFIGURED",
+      "hasUnsafeUrl": false,
+      "urlsChecked": [
+        {
+          "url": "http://sbi-kyc-update.xyz",
+          "isThreat": null
+        }
+      ],
+      "message": "Google Safe Browsing API key is not configured in server/.env."
+    },
+    "note": "One or more common scam patterns were detected in this message. Exercise extreme caution.",
+    "disclaimer": "SAFE indicates that no known scam indicators were detected; it is not a guarantee that the message is genuine."
+  }
 }
 ```
 
----
+Verdicts:
+- `HIGH_RISK`: Google Safe Browsing confirms an unsafe URL.
+- `SUSPICIOUS`: One or more predefined regex patterns match.
+- `UNVERIFIED`: URLs are present but Google checking was unavailable or not configured.
+- `SAFE`: No suspicious patterns are detected and URL checking is either not required or completed without a known threat.
 
-## 6. Scan History (Planned for Phase 4)
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/api/scans` | Get own scan history |
-| GET | `/api/scans/:id` | Get scan details |
-| DELETE | `/api/scans/:id` | Delete own scan |
+> **Disclaimer:** `SAFE` means no known indicators were detected, not a guarantee that the message is genuine.
 
 ---
 
-## 7. Contact (Planned for Phase 3)
+## 6. Scan History
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/api/contact` | Submit contact message |
+| Method | Endpoint | Protection | Allowed Roles | Purpose |
+|---|---|---|---|---|
+| `GET` | `/api/scans` | Protected | `user`, `admin` | Get own scan history |
+| `GET` | `/api/scans/:id` | Protected | `user`, `admin` | Get full scan details by ID |
+| `DELETE` | `/api/scans/:id` | Protected | `user`, `admin` | Delete own scan record |
+
+---
+
+## 7. Contact Us Module
+
+| Method | Endpoint | Protection | Allowed Roles | Description |
+|---|---|---|---|---|
+| `POST` | `/api/contact` | Public | All | Submit contact inquiry or fraud report |
+| `GET` | `/api/contact` | Protected | `admin` | View all inquiries (supports `?status=` and `?search=`) |
+| `GET` | `/api/contact/:id` | Protected | `admin` | View single inquiry details |
+| `PATCH` | `/api/contact/:id/status` | Protected | `admin` | Update status (`new`, `read`, `resolved`) |
+| `DELETE` | `/api/contact/:id` | Protected | `admin` | Delete inquiry |
 
 ---
 

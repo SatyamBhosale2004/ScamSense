@@ -248,3 +248,19 @@ INSERT IGNORE INTO contact_messages (id, name, email, subject, message, status) 
   'The UPI quiz was very informative! It helped my parents understand why they should never enter their PIN to receive money from OLX buyers.',
   'resolved'
 );
+
+
+-- ============================================================
+-- 8. Scans table — Stores scam analysis history
+-- ============================================================
+-- Authenticated scans are saved linked to user_id.
+-- Guest scans are analyzed on-the-fly (never saved to database).
+CREATE TABLE IF NOT EXISTS scans (
+  id               INT AUTO_INCREMENT PRIMARY KEY,          -- unique scan ID
+  user_id          INT NOT NULL,                            -- foreign key to users(id)
+  message_text     TEXT NOT NULL,                           -- the analyzed suspicious message text
+  verdict          ENUM('SAFE', 'SUSPICIOUS', 'HIGH_RISK', 'UNVERIFIED') NOT NULL, -- final categorical verdict
+  matched_patterns TEXT NOT NULL,                           -- JSON serialized analysis report
+  created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,     -- scan timestamp
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

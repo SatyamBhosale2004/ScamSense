@@ -3,7 +3,7 @@
 // ============================================================
 // This file creates and configures the Express app. It sets up:
 //   1. Middleware (JSON parsing, cookies, CORS)
-//   2. Routes (auth, articles, quizzes, health check)
+//   2. Routes (auth, articles, quizzes, contact, scan/analyzer, health check)
 //   3. Global error handler (catches any unhandled errors)
 // The app is exported so server.ts can start listening on a port.
 // ============================================================
@@ -15,6 +15,8 @@ import cors from "cors";              // middleware to allow cross-origin reques
 import authRoutes from "./routes/authRoutes.js";       // our authentication routes
 import articleRoutes from "./routes/articleRoutes.js"; // educational articles routes
 import quizRoutes from "./routes/quizRoutes.js";       // quiz and questions routes
+import contactRoutes from "./routes/contactRoutes.js"; // user contact & inquiry routes
+import { analyzeRouter, scanRouter } from "./routes/scanRoutes.js"; // scam analyzer & scan history routes
 import { getUserQuizAttempts } from "./controllers/quizController.js"; // user quiz attempts
 import { authenticate } from "./middleware/authMiddleware.js";         // auth middleware
 
@@ -90,6 +92,22 @@ app.use("/api/quizzes", quizRoutes);
 // Convenience alias endpoint for quiz attempts matching API_CONTRACT.md
 //   GET  /api/quiz-attempts
 app.get("/api/quiz-attempts", authenticate, getUserQuizAttempts);
+
+// Mount contact routes under /api/contact (Public inquiry submission + Admin review)
+//   POST   /api/contact            (Public: submit inquiry)
+//   GET    /api/contact            (Admin only: list messages)
+//   GET    /api/contact/:id        (Admin only: read message)
+//   PATCH  /api/contact/:id/status (Admin only: update status)
+//   DELETE /api/contact/:id        (Admin only: delete message)
+app.use("/api/contact", contactRoutes);
+
+// Mount scam analyzer and personal scan history routes
+//   POST   /api/analyze    (Public & User: analyze suspicious message via regex & Google Safe Browsing)
+//   GET    /api/scans      (User only: personal scan history)
+//   GET    /api/scans/:id  (User only: view scan details)
+//   DELETE /api/scans/:id  (User only: delete scan from history)
+app.use("/api/analyze", analyzeRouter);
+app.use("/api/scans", scanRouter);
 
 // ============================================================
 // GLOBAL ERROR HANDLER — Catches any unhandled errors

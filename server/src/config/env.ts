@@ -34,6 +34,10 @@ const envSchema = z.object({
 
   // How long a token stays valid (e.g. "1d" = 1 day, "2h" = 2 hours)
   JWT_EXPIRES_IN: z.string().default("1d"),
+
+  // ---- Optional Google Safe Browsing API Key ----
+  // If provided, embedded links will be checked against Google's threat database
+  GOOGLE_SAFE_BROWSING_API_KEY: z.string().optional().default(""),
 });
 
 // ---- Validate process.env against our schema ----
