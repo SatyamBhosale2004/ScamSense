@@ -27,13 +27,20 @@ import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import { useAuth } from "../context/AuthContext.js";
 
-export const LoginPage: React.FC = () => {
+interface LoginPageProps {
+  initialTab?: number;
+}
+
+export const LoginPage: React.FC<LoginPageProps> = ({ initialTab }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, register, user } = useAuth();
 
   // Tab state: 0 = Login, 1 = Register
-  const [activeTab, setActiveTab] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<number>(() => {
+    if (typeof initialTab === "number") return initialTab;
+    return location.pathname === "/register" ? 1 : 0;
+  });
 
   // Form input states
   const [loginEmail, setLoginEmail] = useState("");

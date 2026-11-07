@@ -20,23 +20,23 @@ import pool from "../config/db.js";          // MySQL database connection pool
 
 // Schema for creating an article
 const createArticleSchema = z.object({
-  // Title must be between 3 and 150 characters
+  // Title must be between 1 and 150 characters
   title: z
     .string()
-    .min(3, "Title must be at least 3 characters")
+    .min(1, "Title cannot be empty")
     .max(150, "Title must be at most 150 characters")
     .trim(),
 
-  // Content must be at least 10 characters
+  // Content must be at least 1 character
   content: z
     .string()
-    .min(10, "Content must be at least 10 characters")
+    .min(1, "Content cannot be empty")
     .trim(),
 
   // Category must be a non-empty string (e.g. phishing, upi, social_media)
   category: z
     .string()
-    .min(2, "Category must be at least 2 characters")
+    .min(1, "Category cannot be empty")
     .max(50, "Category must be at most 50 characters")
     .trim()
     .toLowerCase(),

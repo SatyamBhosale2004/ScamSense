@@ -56,6 +56,7 @@ const App: React.FC = () => {
                 <Route path="/quizzes" element={<QuizzesPage />} />
                 <Route path="/articles" element={<ArticlesPage />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<LoginPage initialTab={1} />} />
                 <Route path="/admin" element={<AdminDashboard />} />
                 {/* Fallback route redirects unknown URLs back to Home */}
                 <Route path="*" element={<Navigate to="/" replace />} />

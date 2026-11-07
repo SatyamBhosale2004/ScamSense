@@ -69,13 +69,14 @@ const optionSchema = z.object({
 const addQuestionSchema = z.object({
   question_text: z
     .string()
-    .min(5, "Question text must be at least 5 characters")
+    .min(1, "Question text cannot be empty")
     .trim(),
 
   explanation: z
     .string()
-    .min(5, "Explanation must be at least 5 characters")
-    .trim(),
+    .trim()
+    .optional()
+    .default(""),
 
   options: z
     .array(optionSchema)
@@ -89,8 +90,8 @@ const addQuestionSchema = z.object({
 
 // Schema for updating a Question
 const updateQuestionSchema = z.object({
-  question_text: z.string().min(5).trim().optional(),
-  explanation: z.string().min(5).trim().optional(),
+  question_text: z.string().min(1).trim().optional(),
+  explanation: z.string().trim().optional(),
   options: z.array(optionSchema).min(2).max(6).optional(),
 });
 

@@ -69,5 +69,67 @@ export const theme = createTheme({
         },
       },
     },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          backgroundColor: "#FFFFFF !important",
+          color: "#000000 !important",
+          borderRadius: 16,
+        },
+      },
+    },
+    MuiDialogTitle: {
+      styleOverrides: {
+        root: {
+          color: "#000000 !important",
+          fontWeight: 800,
+        },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: {
+        paper: {
+          backgroundColor: "#FFFFFF !important",
+          color: "#000000 !important",
+        },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: {
+          color: "#000000 !important",
+          fontSize: "0.95rem",
+          "&.Mui-selected": {
+            backgroundColor: "#E7FE55 !important",
+            color: "#000000 !important",
+            fontWeight: 700,
+          },
+          "&:hover": {
+            backgroundColor: "#F3F4F6 !important",
+            color: "#000000 !important",
+          },
+        },
+      },
+    },
+    MuiFormLabel: {
+      styleOverrides: {
+        root: {
+          color: "#374151 !important",
+          "&.Mui-focused": {
+            color: "#000000 !important",
+          },
+        },
+      },
+    },
+    MuiInputLabel: {
+      styleOverrides: {
+        root: {
+          color: "#4B5563 !important",
+          "&.Mui-focused": {
+            color: "#000000 !important",
+          },
+        },
+      },
+    },
   },
 });

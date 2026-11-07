@@ -101,8 +101,11 @@ export const AdminDashboard: React.FC = () => {
   // Tab State: 0 = Contact, 1 = Scans, 2 = Quizzes, 3 = Articles
   const [currentTab, setCurrentTab] = useState<number>(0);
 
-  // Status & Feedback message
+  // Status & Feedback message on Dashboard
   const [actionFeedback, setActionFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  // Dialog-specific error message
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   // ---- 1. Contact Messages State ----
   const [messages, setMessages] = useState<ContactMessage[]>([]);
@@ -142,7 +145,7 @@ export const AdminDashboard: React.FC = () => {
   const [articleCategory, setArticleCategory] = useState("phishing");
   const [articleContent, setArticleContent] = useState("");
 
-  // Reusable input styling for dark/light contrast
+  // Search input styling on main cards
   const lightInputStyles = {
     "& .MuiOutlinedInput-root": {
       backgroundColor: "#FFFFFF",
@@ -158,6 +161,55 @@ export const AdminDashboard: React.FC = () => {
       fontSize: "0.95rem",
     },
     "& .MuiInputLabel-root": { color: "#4B5563 !important" },
+  };
+
+  // High-contrast input styling for all modal dialogs
+  const dialogInputStyles = {
+    "& .MuiOutlinedInput-root": {
+      backgroundColor: "#FFFFFF",
+      borderRadius: "8px",
+      color: "#000000 !important",
+      "& fieldset": { borderColor: "#D1D5DB" },
+      "&:hover fieldset": { borderColor: "#000000" },
+      "&.Mui-focused fieldset": { borderColor: "#000000", borderWidth: "2px" },
+    },
+    "& .MuiInputBase-input": {
+      color: "#000000 !important",
+      WebkitTextFillColor: "#000000 !important",
+      fontSize: "0.95rem",
+      fontWeight: 500,
+    },
+    "& .MuiInputLabel-root": {
+      color: "#374151 !important",
+      fontWeight: 600,
+      "&.Mui-focused": { color: "#000000 !important" },
+    },
+  };
+
+  // Menu popover styling for Select dropdowns
+  const selectMenuProps = {
+    PaperProps: {
+      sx: {
+        backgroundColor: "#FFFFFF !important",
+        color: "#000000 !important",
+        border: "1px solid #E5E7EB",
+        boxShadow: "0 10px 30px rgba(0,0,0,0.15)",
+        "& .MuiMenuItem-root": {
+          color: "#000000 !important",
+          fontSize: "0.95rem",
+          fontWeight: 500,
+          "&.Mui-selected": {
+            backgroundColor: "#E7FE55 !important",
+            color: "#000000 !important",
+            fontWeight: 700,
+          },
+          "&:hover": {
+            backgroundColor: "#F3F4F6 !important",
+            color: "#000000 !important",
+          },
+        },
+      },
+    },
   };
 
   // ============================================================
@@ -290,9 +342,20 @@ export const AdminDashboard: React.FC = () => {
   // ============================================================
   // Quiz Actions
   // ============================================================
+  const handleOpenCreateQuiz = () => {
+    setNewQuizTitle("");
+    setNewQuizCategory("phishing");
+    setNewQuizDesc("");
+    setDialogError(null);
+    setQuizDialogOpen(true);
+  };
+
   const handleCreateQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newQuizTitle.trim()) return;
+    if (!newQuizTitle.trim()) {
+      setDialogError("Please enter a quiz title.");
+      return;
+    }
 
     try {
       const res = await fetch("/api/quizzes", {
@@ -311,13 +374,14 @@ export const AdminDashboard: React.FC = () => {
         setQuizDialogOpen(false);
         setNewQuizTitle("");
         setNewQuizDesc("");
+        setDialogError(null);
         fetchQuizzes();
       } else {
         const errJson = await res.json();
-        setActionFeedback({ type: "error", message: errJson.message || "Failed to create quiz." });
+        setDialogError(errJson.message || "Failed to create quiz.");
       }
     } catch (err) {
-      setActionFeedback({ type: "error", message: "Failed to create quiz." });
+      setDialogError("Failed to create quiz. Please try again.");
     }
   };
 
@@ -343,12 +407,18 @@ export const AdminDashboard: React.FC = () => {
     setOption3("");
     setOption4("");
     setCorrectOptionIdx(0);
+    setDialogError(null);
     setQuestionDialogOpen(true);
   };
 
   const handleAddQuestionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeQuizIdForQuestion || !newQuestionText.trim()) return;
+    if (!activeQuizIdForQuestion) return;
+
+    if (!newQuestionText.trim()) {
+      setDialogError("Please enter question text.");
+      return;
+    }
 
     const options = [
       { option_text: option1.trim(), is_correct: correctOptionIdx === 0 },
@@ -358,7 +428,7 @@ export const AdminDashboard: React.FC = () => {
     ].filter((o) => o.option_text.length > 0);
 
     if (options.length < 2) {
-      setActionFeedback({ type: "error", message: "Please enter at least 2 options for the question." });
+      setDialogError("Please provide at least 2 options for the question.");
       return;
     }
 
@@ -377,12 +447,14 @@ export const AdminDashboard: React.FC = () => {
       if (res.ok) {
         setActionFeedback({ type: "success", message: "Question added to quiz successfully!" });
         setQuestionDialogOpen(false);
+        setDialogError(null);
+        fetchQuizzes();
       } else {
         const errJson = await res.json();
-        setActionFeedback({ type: "error", message: errJson.message || "Failed to add question." });
+        setDialogError(errJson.message || "Failed to add question.");
       }
     } catch (err) {
-      setActionFeedback({ type: "error", message: "Failed to add question." });
+      setDialogError("Network error. Failed to add question.");
     }
   };
 
@@ -394,6 +466,7 @@ export const AdminDashboard: React.FC = () => {
     setArticleTitle("");
     setArticleCategory("phishing");
     setArticleContent("");
+    setDialogError(null);
     setArticleDialogOpen(true);
   };
 
@@ -402,12 +475,16 @@ export const AdminDashboard: React.FC = () => {
     setArticleTitle(article.title);
     setArticleCategory(article.category);
     setArticleContent(article.content);
+    setDialogError(null);
     setArticleDialogOpen(true);
   };
 
   const handleSaveArticle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!articleTitle.trim() || !articleContent.trim()) return;
+    if (!articleTitle.trim() || !articleContent.trim()) {
+      setDialogError("Title and content cannot be empty.");
+      return;
+    }
 
     const payload = {
       title: articleTitle.trim(),
@@ -439,13 +516,14 @@ export const AdminDashboard: React.FC = () => {
           message: editingArticleId ? "Article updated successfully!" : "Article created successfully!",
         });
         setArticleDialogOpen(false);
+        setDialogError(null);
         fetchArticles();
       } else {
         const errJson = await res.json();
-        setActionFeedback({ type: "error", message: errJson.message || "Failed to save article." });
+        setDialogError(errJson.message || "Failed to save article.");
       }
     } catch (err) {
-      setActionFeedback({ type: "error", message: "Failed to save article." });
+      setDialogError("Network error. Failed to save article.");
     }
   };
 
@@ -770,7 +848,7 @@ export const AdminDashboard: React.FC = () => {
               </Typography>
               <Button
                 variant="contained"
-                onClick={() => setQuizDialogOpen(true)}
+                onClick={handleOpenCreateQuiz}
                 sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700, "&:hover": { backgroundColor: "#222222" } }}
               >
                 + Create New Quiz
@@ -924,10 +1002,29 @@ export const AdminDashboard: React.FC = () => {
         {/* ==================================================== */}
         {/* DIALOG 1: Create New Quiz */}
         {/* ==================================================== */}
-        <Dialog open={quizDialogOpen} onClose={() => setQuizDialogOpen(false)} maxWidth="sm" fullWidth>
+        <Dialog
+          open={quizDialogOpen}
+          onClose={() => setQuizDialogOpen(false)}
+          maxWidth="sm"
+          fullWidth
+          PaperProps={{
+            sx: {
+              backgroundColor: "#FFFFFF !important",
+              color: "#000000 !important",
+              borderRadius: "16px",
+            },
+          }}
+        >
           <Box component="form" onSubmit={handleCreateQuiz} sx={{ p: 2 }}>
-            <DialogTitle sx={{ fontWeight: 800, fontSize: "1.3rem" }}>Create New Quiz</DialogTitle>
+            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: "1.35rem" }}>
+              Create New Quiz
+            </DialogTitle>
             <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1 }}>
+              {dialogError && (
+                <Alert severity="error" sx={{ borderRadius: "8px" }}>
+                  {dialogError}
+                </Alert>
+              )}
               <TextField
                 required
                 fullWidth
@@ -935,15 +1032,23 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="e.g. Online Banking Scam Awareness"
                 value={newQuizTitle}
                 onChange={(e) => setNewQuizTitle(e.target.value)}
-                sx={lightInputStyles}
+                sx={dialogInputStyles}
               />
-              <FormControl fullWidth size="small" sx={lightInputStyles}>
-                <InputLabel sx={{ color: "#4B5563 !important" }}>Category</InputLabel>
+              <FormControl fullWidth size="small" sx={dialogInputStyles}>
+                <InputLabel sx={{ color: "#374151 !important" }}>Category</InputLabel>
                 <Select
                   value={newQuizCategory}
                   label="Category"
                   onChange={(e) => setNewQuizCategory(e.target.value)}
-                  sx={{ backgroundColor: "#FFFFFF", color: "#000000" }}
+                  sx={{
+                    backgroundColor: "#FFFFFF !important",
+                    color: "#000000 !important",
+                    "& .MuiSelect-select": {
+                      color: "#000000 !important",
+                      WebkitTextFillColor: "#000000 !important",
+                    },
+                  }}
+                  MenuProps={selectMenuProps}
                 >
                   <MenuItem value="phishing">Phishing & Fake Links</MenuItem>
                   <MenuItem value="upi">UPI & Online Banking</MenuItem>
@@ -959,11 +1064,11 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="Brief summary of what this quiz covers..."
                 value={newQuizDesc}
                 onChange={(e) => setNewQuizDesc(e.target.value)}
-                sx={lightInputStyles}
+                sx={dialogInputStyles}
               />
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
-              <Button onClick={() => setQuizDialogOpen(false)} sx={{ color: "#4B5563" }}>
+              <Button onClick={() => setQuizDialogOpen(false)} sx={{ color: "#4B5563", fontWeight: 600 }}>
                 Cancel
               </Button>
               <Button type="submit" variant="contained" sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700 }}>
@@ -976,12 +1081,29 @@ export const AdminDashboard: React.FC = () => {
         {/* ==================================================== */}
         {/* DIALOG 2: Add Question to Quiz */}
         {/* ==================================================== */}
-        <Dialog open={questionDialogOpen} onClose={() => setQuestionDialogOpen(false)} maxWidth="md" fullWidth>
+        <Dialog
+          open={questionDialogOpen}
+          onClose={() => setQuestionDialogOpen(false)}
+          maxWidth="md"
+          fullWidth
+          PaperProps={{
+            sx: {
+              backgroundColor: "#FFFFFF !important",
+              color: "#000000 !important",
+              borderRadius: "16px",
+            },
+          }}
+        >
           <Box component="form" onSubmit={handleAddQuestionSubmit} sx={{ p: 2 }}>
-            <DialogTitle sx={{ fontWeight: 800, fontSize: "1.3rem" }}>
+            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: "1.35rem" }}>
               Add Question to Quiz #{activeQuizIdForQuestion}
             </DialogTitle>
             <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1 }}>
+              {dialogError && (
+                <Alert severity="error" sx={{ borderRadius: "8px" }}>
+                  {dialogError}
+                </Alert>
+              )}
               <TextField
                 required
                 fullWidth
@@ -989,7 +1111,7 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="e.g. What should you do if an SMS claims your bank account is blocked?"
                 value={newQuestionText}
                 onChange={(e) => setNewQuestionText(e.target.value)}
-                sx={lightInputStyles}
+                sx={dialogInputStyles}
               />
 
               <TextField
@@ -998,12 +1120,12 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="Explain why the correct answer is safe and what red flags were present..."
                 value={newQuestionExplanation}
                 onChange={(e) => setNewQuestionExplanation(e.target.value)}
-                sx={lightInputStyles}
+                sx={dialogInputStyles}
               />
 
               <Box sx={{ mt: 1 }}>
-                <FormLabel sx={{ fontWeight: 700, color: "#111827", mb: 1, display: "block" }}>
-                  Options (Choose the radio button for the CORRECT option):
+                <FormLabel sx={{ fontWeight: 700, color: "#111827 !important", mb: 1, display: "block" }}>
+                  Options (Select the radio button for the CORRECT option):
                 </FormLabel>
                 <RadioGroup
                   value={correctOptionIdx}
@@ -1012,7 +1134,12 @@ export const AdminDashboard: React.FC = () => {
                   <Grid container spacing={2}>
                     <Grid item xs={12} sm={6}>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <FormControlLabel value={0} control={<Radio />} label="" sx={{ mr: 0 }} />
+                        <FormControlLabel
+                          value={0}
+                          control={<Radio sx={{ color: "#4B5563", "&.Mui-checked": { color: "#000000 !important" } }} />}
+                          label=""
+                          sx={{ mr: 0 }}
+                        />
                         <TextField
                           required
                           fullWidth
@@ -1020,13 +1147,18 @@ export const AdminDashboard: React.FC = () => {
                           label="Option 1"
                           value={option1}
                           onChange={(e) => setOption1(e.target.value)}
-                          sx={lightInputStyles}
+                          sx={dialogInputStyles}
                         />
                       </Box>
                     </Grid>
                     <Grid item xs={12} sm={6}>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <FormControlLabel value={1} control={<Radio />} label="" sx={{ mr: 0 }} />
+                        <FormControlLabel
+                          value={1}
+                          control={<Radio sx={{ color: "#4B5563", "&.Mui-checked": { color: "#000000 !important" } }} />}
+                          label=""
+                          sx={{ mr: 0 }}
+                        />
                         <TextField
                           required
                           fullWidth
@@ -1034,33 +1166,43 @@ export const AdminDashboard: React.FC = () => {
                           label="Option 2"
                           value={option2}
                           onChange={(e) => setOption2(e.target.value)}
-                          sx={lightInputStyles}
+                          sx={dialogInputStyles}
                         />
                       </Box>
                     </Grid>
                     <Grid item xs={12} sm={6}>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <FormControlLabel value={2} control={<Radio />} label="" sx={{ mr: 0 }} />
+                        <FormControlLabel
+                          value={2}
+                          control={<Radio sx={{ color: "#4B5563", "&.Mui-checked": { color: "#000000 !important" } }} />}
+                          label=""
+                          sx={{ mr: 0 }}
+                        />
                         <TextField
                           fullWidth
                           size="small"
                           label="Option 3 (Optional)"
                           value={option3}
                           onChange={(e) => setOption3(e.target.value)}
-                          sx={lightInputStyles}
+                          sx={dialogInputStyles}
                         />
                       </Box>
                     </Grid>
                     <Grid item xs={12} sm={6}>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <FormControlLabel value={3} control={<Radio />} label="" sx={{ mr: 0 }} />
+                        <FormControlLabel
+                          value={3}
+                          control={<Radio sx={{ color: "#4B5563", "&.Mui-checked": { color: "#000000 !important" } }} />}
+                          label=""
+                          sx={{ mr: 0 }}
+                        />
                         <TextField
                           fullWidth
                           size="small"
                           label="Option 4 (Optional)"
                           value={option4}
                           onChange={(e) => setOption4(e.target.value)}
-                          sx={lightInputStyles}
+                          sx={dialogInputStyles}
                         />
                       </Box>
                     </Grid>
@@ -1069,7 +1211,7 @@ export const AdminDashboard: React.FC = () => {
               </Box>
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
-              <Button onClick={() => setQuestionDialogOpen(false)} sx={{ color: "#4B5563" }}>
+              <Button onClick={() => setQuestionDialogOpen(false)} sx={{ color: "#4B5563", fontWeight: 600 }}>
                 Cancel
               </Button>
               <Button type="submit" variant="contained" sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700 }}>
@@ -1082,12 +1224,29 @@ export const AdminDashboard: React.FC = () => {
         {/* ==================================================== */}
         {/* DIALOG 3: Create / Edit Article */}
         {/* ==================================================== */}
-        <Dialog open={articleDialogOpen} onClose={() => setArticleDialogOpen(false)} maxWidth="md" fullWidth>
+        <Dialog
+          open={articleDialogOpen}
+          onClose={() => setArticleDialogOpen(false)}
+          maxWidth="md"
+          fullWidth
+          PaperProps={{
+            sx: {
+              backgroundColor: "#FFFFFF !important",
+              color: "#000000 !important",
+              borderRadius: "16px",
+            },
+          }}
+        >
           <Box component="form" onSubmit={handleSaveArticle} sx={{ p: 2 }}>
-            <DialogTitle sx={{ fontWeight: 800, fontSize: "1.3rem" }}>
+            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: "1.35rem" }}>
               {editingArticleId ? `Edit Article #${editingArticleId}` : "Create New Article"}
             </DialogTitle>
             <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1 }}>
+              {dialogError && (
+                <Alert severity="error" sx={{ borderRadius: "8px" }}>
+                  {dialogError}
+                </Alert>
+              )}
               <TextField
                 required
                 fullWidth
@@ -1095,15 +1254,23 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="e.g. Recognizing Social Engineering Tactics"
                 value={articleTitle}
                 onChange={(e) => setArticleTitle(e.target.value)}
-                sx={lightInputStyles}
+                sx={dialogInputStyles}
               />
-              <FormControl fullWidth size="small" sx={lightInputStyles}>
-                <InputLabel sx={{ color: "#4B5563 !important" }}>Category</InputLabel>
+              <FormControl fullWidth size="small" sx={dialogInputStyles}>
+                <InputLabel sx={{ color: "#374151 !important" }}>Category</InputLabel>
                 <Select
                   value={articleCategory}
                   label="Category"
                   onChange={(e) => setArticleCategory(e.target.value)}
-                  sx={{ backgroundColor: "#FFFFFF", color: "#000000" }}
+                  sx={{
+                    backgroundColor: "#FFFFFF !important",
+                    color: "#000000 !important",
+                    "& .MuiSelect-select": {
+                      color: "#000000 !important",
+                      WebkitTextFillColor: "#000000 !important",
+                    },
+                  }}
+                  MenuProps={selectMenuProps}
                 >
                   <MenuItem value="phishing">Phishing & Fake Links</MenuItem>
                   <MenuItem value="upi">UPI & Digital Payments</MenuItem>
@@ -1117,14 +1284,14 @@ export const AdminDashboard: React.FC = () => {
                 multiline
                 rows={8}
                 label="Article Content"
-                placeholder="Write structured article content using sections (### Subheading) and bullet points (- Point)..."
+                placeholder="Write article content with clear paragraphs and points..."
                 value={articleContent}
                 onChange={(e) => setArticleContent(e.target.value)}
-                sx={lightInputStyles}
+                sx={dialogInputStyles}
               />
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
-              <Button onClick={() => setArticleDialogOpen(false)} sx={{ color: "#4B5563" }}>
+              <Button onClick={() => setArticleDialogOpen(false)} sx={{ color: "#4B5563", fontWeight: 600 }}>
                 Cancel
               </Button>
               <Button type="submit" variant="contained" sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700 }}>
