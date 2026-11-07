@@ -16,11 +16,15 @@ import {
   getScanHistory,
   getScanById,
   deleteScan,
+  getAllPlatformScans,
 } from "../controllers/scanController.js"; // scan controllers
-import { authenticate, optionalAuthenticate } from "../middleware/authMiddleware.js"; // auth middleware
+import { authenticate, optionalAuthenticate, authorize } from "../middleware/authMiddleware.js"; // auth middleware
 
 // ---- Router for /api/scans endpoints ----
 export const scanRouter = Router();
+
+// GET /api/scans/all — Admin: view all platform scans across all users
+scanRouter.get("/all", authenticate, authorize("admin"), getAllPlatformScans);
 
 // GET /api/scans — View own scan history
 scanRouter.get("/", authenticate, getScanHistory);

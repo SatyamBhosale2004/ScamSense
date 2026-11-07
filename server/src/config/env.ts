@@ -38,6 +38,29 @@ const envSchema = z.object({
   // ---- Optional Google Safe Browsing API Key ----
   // If provided, embedded links will be checked against Google's threat database
   GOOGLE_SAFE_BROWSING_API_KEY: z.string().optional().default(""),
+
+  // ---- SMTP Email Settings (for Welcome email upon registration) ----
+  // Host of the SMTP server (e.g. "smtp.gmail.com", "smtp.ethereal.email")
+  SMTP_HOST: z.string().optional().default(""),
+
+  // Port of the SMTP server (e.g. 587 for TLS, 465 for SSL)
+  SMTP_PORT: z.coerce.number().int().positive().optional().default(587),
+
+  // Whether to use SSL directly (true for 465, false for 587/STARTTLS)
+  SMTP_SECURE: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .default(false)
+    .transform((val) => val === true || val === "true" || val === "1"),
+
+  // SMTP authentication username / email (e.g. your Gmail or Ethereal user)
+  SMTP_USER: z.string().optional().default(""),
+
+  // SMTP authentication password (e.g. Google App Password or Ethereal pass)
+  SMTP_PASS: z.string().optional().default(""),
+
+  // Sender email address / display name
+  EMAIL_FROM: z.string().optional().default(""),
 });
 
 // ---- Validate process.env against our schema ----

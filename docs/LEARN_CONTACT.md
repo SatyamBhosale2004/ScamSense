@@ -57,10 +57,12 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   email      VARCHAR(100) NOT NULL,                        -- sender's contact email
   subject    VARCHAR(150) NOT NULL,                        -- subject of inquiry (3-150 chars)
   message    TEXT NOT NULL,                                -- detailed message body
-  status     ENUM('new', 'read', 'resolved') NOT NULL DEFAULT 'new', -- admin workflow status
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP           -- submission timestamp
 );
 ```
+
+> **Note on Schema Evolution:**  
+> The schema was streamlined to drop the `status` column (`ALTER TABLE contact_messages DROP COLUMN status;`). In the redesigned admin panel, inquiries are displayed directly with full search and instant delete capability, avoiding unnecessary ticket-state dropdown overhead for a student-level portal.
 
 ### Why use `ENUM('new', 'read', 'resolved')`?
 - **Data Integrity:** Prevents invalid status strings from entering the database (e.g. typing `"done"` or `"closed"` when the application expects `"resolved"`).
@@ -169,4 +171,66 @@ File: `server/src/routes/contactRoutes.ts`
 
 ### Q3: How do you prevent SQL injection when searching messages?
 **Answer:** "We use parameterized queries through MySQL2's connection pool. When constructing search conditions with `LIKE ?`, the wildcard string (`%keyword%`) is passed inside the parameters array. MySQL handles it purely as literal data, preventing any SQL command execution."
+
+---
+
+## 7. Frontend Integration (`ContactPage.tsx`)
+
+File: `client/src/pages/ContactPage.tsx`
+
+### Architecture & Data Flow
+
+```
+User types in React Form
+       │ (Controlled Component via useState)
+       ▼
+Clicks "Send Message"
+       │
+Frontend Validation (Length checks, email format)
+       │
+POST /api/contact via native fetch()
+       │ (Forwarded via Vite proxy to Express on port 5000)
+       ▼
+MySQL INSERT into `contact_messages`
+       │
+Response: 201 Created
+       ▼
+React clears inputs & displays Alert (severity="success")
+```
+
+### Critical Concept: The Dark Mode Text Visibility Issue & Solution
+
+**The Problem:**
+In Material UI, when a theme is configured with `palette.mode = "dark"`, the global text color defaults to `#FFFFFF`. When a `<TextField>` is styled with a white background (`backgroundColor: "#FFFFFF"`), typing into the field produces **white text on a white background**, making user input invisible unless highlighted.
+
+**The Solution (`lightInputStyles`):**
+```tsx
+const lightInputStyles = {
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: "#FFFFFF",
+    borderRadius: "8px",
+    color: "#000000",
+  },
+  "& .MuiInputBase-input": {
+    color: "#000000 !important",             // Forces typed text to pure black
+    WebkitTextFillColor: "#000000 !important", // Fixes browser autocomplete text color
+    fontSize: "1rem",
+  },
+  "& .MuiInputBase-input::placeholder": {
+    color: "#6B7280 !important",              // Visible muted gray placeholder
+    opacity: 1,
+  },
+  "& .MuiInputLabel-root": {
+    color: "#4B5563 !important",              // Visible dark gray label
+  },
+  "& .MuiInputLabel-root.Mui-focused": {
+    color: "#000000 !important",              // Focused label is bold black
+  },
+};
+```
+
+### Viva Question: Controlled Components in React
+**Q: How does form handling work in your Contact page?**
+**Answer:** "We use React controlled components. The form fields (`name`, `email`, `subject`, `message`) are bound to state variables managed by `useState`. Every keystroke triggers `onChange`, updating the state. When `onSubmit` fires, `e.preventDefault()` prevents a default browser page reload, validates the data, and sends a JSON payload to the backend via `fetch`."
+
 

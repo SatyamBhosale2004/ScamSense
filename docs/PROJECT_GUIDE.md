@@ -137,6 +137,17 @@ DB_PASSWORD=your_mysql_password_here
 DB_NAME=scamsense_db
 JWT_SECRET=scamsense-super-secret-key-change-in-production-2024
 JWT_EXPIRES_IN=1d
+
+# Google Safe Browsing API (Optional)
+GOOGLE_SAFE_BROWSING_API_KEY=your_key_here
+
+# SMTP Email Notification (Optional - For Welcome Email on Registration)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_16_character_app_password
+EMAIL_FROM="ScamSense Team" <your_email@gmail.com>
 ```
 
 ### Step 3: Install Dependencies and Run
@@ -181,6 +192,11 @@ Content-Type: application/json
 }
 ```
 Expected: `201` — `"Account created successfully. Please log in."`
+
+> **Automatic Welcome Email:**
+> - After the user is inserted into the MySQL database, a welcome email is automatically sent to the registered email address via SMTP.
+> - **Fault-Tolerant Delivery:** If SMTP credentials are not configured or email delivery fails, the error is safely caught and logged on the server. Registration will **still succeed (201)**, ensuring users are never blocked and no duplicate accounts are created on retry.
+> - **No Emails on Login/Logout:** Emails are only sent once upon successful initial registration.
 
 ### Test 3: Login as User
 ```

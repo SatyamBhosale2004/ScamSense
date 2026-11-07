@@ -36,7 +36,7 @@ import {
   submitQuizAttempt,
   getUserQuizAttempts,
 } from "../controllers/quizController.js"; // quiz controllers
-import { authenticate, authorize } from "../middleware/authMiddleware.js"; // auth middleware
+import { authenticate, authorize, optionalAuthenticate } from "../middleware/authMiddleware.js"; // auth middleware
 
 // ---- Create an Express Router instance ----
 const router = Router();
@@ -56,10 +56,11 @@ router.get("/attempts/my", authenticate, getUserQuizAttempts);
 router.get("/:id", getQuizById);
 
 // POST /api/quizzes/:id/attempts — Submit answers and receive server-evaluated score
-router.post("/:id/attempts", authenticate, submitQuizAttempt);
+// Uses optionalAuthenticate so guests can take quizzes while logged-in users get attempts saved
+router.post("/:id/attempts", optionalAuthenticate, submitQuizAttempt);
 
 // POST /api/quizzes/:id/submit — Alias for submitQuizAttempt
-router.post("/:id/submit", authenticate, submitQuizAttempt);
+router.post("/:id/submit", optionalAuthenticate, submitQuizAttempt);
 
 // ============================================================
 // Admin / Content Manager Routes

@@ -74,6 +74,7 @@ ScamSense/
 │   │   ├── middleware/
 │   │   │   └── authMiddleware.ts    # authenticate (JWT), authorize (RBAC), optionalAuthenticate
 │   │   ├── utils/
+│   │   │   ├── emailService.ts      # SMTP welcome email delivery (Nodemailer, fault-tolerant)
 │   │   │   ├── googleSafeBrowsing.ts # Google Safe Browsing v5 urls:search API & URL extractor
 │   │   │   └── regexAnalyzer.ts     # 5 Simple named scam regex patterns & safety exception check
 │   │   ├── routes/
@@ -120,6 +121,7 @@ ScamSense/
 - Default admin account pre-seeded (`admin@scamsense.com` / `Admin@123`).
 - JWT authentication in `httpOnly`, `sameSite: "lax"` cookies.
 - RBAC middleware (`authenticate`, `authorize`).
+- **SMTP Welcome Email Notification:** Sends a welcome email upon registration with platform introduction; fault-tolerant with server-side error logging to prevent registration failure or duplicate account retries; zero emails on login/logout.
 
 ### Phase 2: Content Manager — Articles & Quiz Engine (100% Done)
 - Tables: `articles`, `quizzes`, `questions`, `question_options`, `quiz_attempts`.
@@ -148,6 +150,21 @@ ScamSense/
   - `SAFE`: No scam patterns match and no unsafe URL is reported.
 - **Guest vs. User Scan History:** Guests are analyzed without saving (`scanId: null`); authenticated user scans are saved to `scans` table.
 - **Documentation & Tests:** `docs/LEARN_SCAM_ANALYZER.md` created, 14 manual Postman test cases in `docs/PROJECT_GUIDE.md`, and `server/test-phase4.ps1` provided.
+
+### Phase 5: Frontend Development (Static Pages & Contact Us — Aligned to Excalidraw Wireframes)
+- **Theme & Design Tokens:** `theme.ts` configured using official design system (`#000000` Black, `#E7FE55` Electric Lime, `#F8D4FE` Lavender Pink, `#F2F4FE` Pearl White, `Geist Sans` & `Geist Mono` fonts). Clean, standard Material UI styling without artificial glows or gradients.
+- **Navbar ([`Navbar.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/components/layout/Navbar.tsx)):** Exactly matches the wireframe (`ScamSense` on left; `Home`, `About`, `Contact`, `Scan`, `Quiz`, `Articles`, and `[Login/Register]` outline button on right, with responsive mobile Drawer).
+- **Footer ([`Footer.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/components/layout/Footer.tsx)):** Clean student-crafted layout. Prominent `ScamSense` title on left, two spacious and balanced columns on right (`Home, About, Contact` and `Scan, Quiz`). Corporate "All rights reserved" boilerplate completely removed.
+- **Home Page ([`HomePage.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/pages/HomePage.tsx)):** Direct translation of the Home wireframe. Single clean hero section with heading and subtitle on the left, and two stacked CTA buttons on the right (`Learn More` and `Check Scam`). No extra marketing or filler sections.
+- **About Us Page ([`AboutPage.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/pages/AboutPage.tsx)):** Direct translation of the About wireframe. Centered `About Us` title, `Our Goal` section (label on left, goal text on right), centered `How ScamSense Helps` title, and 3 horizontal Pearl White cards (`Message & URL Analysis`, `Quizzes`, `Articles`) connected by flow arrows.
+- **Contact Us Page ([`ContactPage.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/pages/ContactPage.tsx)):** Direct translation of the Contact wireframe. Centered `Contact Us` heading, `Any Queries? Fill this form` subtitle, centered Pearl White card with input fields (`name`, `email`, `subject`, `message`), and submit button. Fully connected to `POST /api/contact` and saves directly into MySQL table `contact_messages`. Input text contrast fixed with `lightInputStyles` for high readability.
+- **Scan Page ([`ScanPage.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/pages/ScanPage.tsx)):** Direct translation of the Scan wireframe. Centered `Validate Your Message` title, `Check here if msg is a scam or not?` subtitle. Dual-column main card: left side has message textarea (`Enter Msg`) and `Analyze` button; right side has `MSG report` with Verdict box, findings/reputation breakdown (`WHY verdict / BODY`), and `DISCLAIMER` box. Includes `SCAN HISTORY` section displaying past scans for logged-in users and friendly callout for guests. Fully integrated with `POST /api/analyze` and `GET /api/scans` (persists to MySQL `scans` table with cookie credentials).
+- **Authentication Context ([`AuthContext.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/context/AuthContext.tsx)):** Global auth provider managing user login, register, logout, and automatic session restoration via `GET /api/auth/me`. Transmits `httpOnly` JWT cookies across Vite proxy with `{ credentials: "include" }`.
+- **Login & Register Page ([`LoginPage.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/pages/LoginPage.tsx)):** Clean, beginner-friendly UI styled like the Contact form in Pearl White (`#F2F4FE`). Includes high-contrast black text inputs, tabbed toggle between "Sign In" and "Create Account", pre-seeded Admin hint (`admin@scamsense.com`), and automatic redirect upon login.
+- **Quiz Platform ([`QuizzesPage.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/pages/QuizzesPage.tsx)):** Direct translation of the Quiz wireframe. Displays available quizzes as cards (`GET /api/quizzes`), opening questions inline on the same page. Includes `QUIZ _ NAME` and `SCORE:` header, questions with selectable options, `NEXT` question button, `SUBMIT` with server grading & feedback, and `RETAKE` button. Connected to `POST /api/quizzes/:id/attempts` (supports guest testing and saves to `quiz_attempts` for authenticated users).
+- **Admin Control Panel ([`AdminDashboard.tsx`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/client/src/pages/admin/AdminDashboard.tsx)):** Dedicated management dashboard for users with `role === 'admin'`. Displays inquiry metric cards (Total, Pending, Resolved), status filter tabs (`all`, `new`, `read`, `resolved`), keyword search, and direct status updates (`PATCH /api/contact/:id/status`) and deletion (`DELETE /api/contact/:id`).
+- **Simplified Welcome Email ([`emailService.ts`](file:///d:/Thinkpad/satyam_d/cdac/wpt/project/ScamSense-Reference/server/src/utils/emailService.ts)):** Pure plain-text message only (no HTML, tables, or complex mail templates), fault-tolerant, duplicate-proof.
+- **Build & Compilation:** Verified with `tsc -b && vite build` (passes in 851ms with 0 errors). Backend verified with `tsc --noEmit` (0 errors).
 
 ---
 
@@ -200,31 +217,35 @@ ScamSense/
 | **Phase 1** | **AUTH** | DB users table, JWT, httpOnly cookies, RBAC, register/login/logout/me | ✅ **COMPLETED** |
 | **Phase 2** | **Content Manager (Admin CRUD)** | Quiz questions & options CRUD + Articles CRUD (Admin manages, users view/take) | ✅ **COMPLETED** |
 | **Phase 3** | **Contact Us** | Public/User contact message submission + Admin review status | ✅ **COMPLETED** |
-| **Phase 4** | **Scam Analyzer (Regex & Google API)** | 5 Regex patterns + Google Safe Browsing v5 + Scan history | 🛠️ **IMPLEMENTED (Testing in Progress)** |
-| **Phase 5** | **Frontend Static & Core Pages** | Responsive Navbar, Footer, Home Page, About Us Page, Contact Us Page | ⏳ **PENDING PHASE 4 SIGN-OFF** |
-| **Phase 6** | **Frontend Dynamic & Protected Pages** | Auth Context, Login/Register pages, Quiz UI, Scanner UI, Admin Management Dashboard | ⬜ Pending |
+| **Phase 4** | **Scam Analyzer (Regex & Google API)** | 5 Regex patterns + Google Safe Browsing v5 + Scan history | ✅ **COMPLETED** |
+| **Phase 5** | **Frontend Static & Core Pages** | Responsive Navbar, Footer, Home Page, About Us Page | ✅ **COMPLETED** |
+| **Phase 6** | **Frontend Dynamic & Protected Pages** | Auth Context, Login/Register, Scanner UI, Inline Quiz UI, Articles UI, Admin Dashboard with Scans, Inquiries & CRUD | ✅ **COMPLETED** |
 
 ---
 
-## 8. Detailed Instructions for Next Step: Phase 5 (Frontend Static & Core Pages)
+## 8. Summary of Completed Frontend & Dynamic Integration
 
-When starting Phase 5, execute the following:
-
-### Scope for Phase 5
-1. Configure frontend styling and ensure color tokens match `docs/DESIGN_SYSTEM.md`:
-   - Dark background (`bg-black` / `#000000`)
-   - Accent Electric Lime (`bg-brand-lime` / `#E7FE55`)
-   - Lavender Pink (`bg-brand-lavender` / `#F8D4FE`)
-   - Pearl White (`text-brand-pearl` / `#F2F4FE`)
-   - Fonts: `Geist Sans` and `Geist Mono`
-2. Build reusable layout components:
-   - `client/src/components/layout/Navbar.tsx` (Responsive header with navigation links, logo, active state, login button).
-   - `client/src/components/layout/Footer.tsx` (Footer with quick links, cyber safety helplines 1930, CDAC student credits).
-3. Build static public pages:
-   - `client/src/pages/HomePage.tsx` (Hero banner, quick scanner CTA, feature highlights: Regex analyzer, Quiz challenges, Educational articles, scam stats).
-   - `client/src/pages/AboutPage.tsx` (Problem statement, project objectives, tech stack explanation, educational purpose).
-   - `client/src/pages/ContactPage.tsx` (Contact inquiry form connecting to `POST /api/contact` with loading, success & error states).
-4. Configure React Router DOM in `client/src/App.tsx`.
+1. **Authentication (`/login`):**
+   - Clean, student-style tabs for Sign In and Create Account.
+   - Removed admin demo credentials box from public view.
+   - SMTP notification on successful user registration.
+2. **Contact Us (`/contact`):**
+   - High-contrast inputs (`#000000` text) with instant submit to MySQL `contact_messages`.
+   - `status` column dropped from MySQL and backend, allowing simplified direct message display and deletion.
+3. **Scam Scanner (`/scan`):**
+   - Real-time text analysis combining 5 regex rules and Google Safe Browsing API v5 reputation checks.
+   - Authenticated scan history table with single-click delete.
+4. **Quiz Engine (`/quizzes`):**
+   - Inline question player allowing students to answer questions, proceed through steps, submit for server-evaluated score, view educational explanations, and retake quizzes without leaving the page.
+5. **Articles Knowledge Base (`/articles`):**
+   - Matches Excalidraw wireframe with centered `ARTICLES` heading, 2-column Pearl White (`#F2F4FE`) cards, scrollable formatted body (`maxHeight: 360px`, `overflowY: auto`), and a `MORE` button.
+6. **Admin Dashboard (`/admin`):**
+   - Protected strictly for `role: "admin"`.
+   - 4-tab control panel:
+     - **Contact Inquiries:** Displays submissions directly with keyword search and delete.
+     - **Platform Scans:** Lists all platform scam reports (`GET /api/scans/all`) with verdict chips and delete.
+     - **Quizzes Manager:** Full CRUD (list, create quiz dialog, add question dialog with correct-option radio, delete quiz).
+     - **Articles Manager:** Full CRUD (list, create article dialog, edit article dialog, delete article).
 
 ---
 

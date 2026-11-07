@@ -833,19 +833,23 @@ export const submitQuizAttempt = async (req: Request, res: Response): Promise<vo
   const totalQuestions = questions.length;
   const percentage = Math.round((score / totalQuestions) * 100);
 
-  // Step 6: Record attempt in quiz_attempts table for the logged-in user
-  const userId = req.user!.id;
-  const [attemptResult] = await pool.execute<ResultSetHeader>(
-    "INSERT INTO quiz_attempts (user_id, quiz_id, score, total_questions) VALUES (?, ?, ?, ?)",
-    [userId, quizId, score, totalQuestions]
-  );
+  // Step 6: Record attempt in quiz_attempts table (if user is authenticated)
+  let attemptId: number | null = null;
+  if (req.user && req.user.id) {
+    const userId = req.user.id;
+    const [attemptResult] = await pool.execute<ResultSetHeader>(
+      "INSERT INTO quiz_attempts (user_id, quiz_id, score, total_questions) VALUES (?, ?, ?, ?)",
+      [userId, quizId, score, totalQuestions]
+    );
+    attemptId = attemptResult.insertId;
+  }
 
   // Step 7: Return score and detailed feedback
   res.status(200).json({
     success: true,
     message: "Quiz submitted and evaluated successfully",
     data: {
-      attemptId: attemptResult.insertId,
+      attemptId,
       score,
       totalQuestions,
       percentage,

@@ -288,3 +288,29 @@ export const deleteScan = async (
     message: "Scan record deleted successfully",
   });
 };
+
+// ============================================================
+// 5. GET ALL PLATFORM SCANS — Admin only
+// ============================================================
+// GET /api/scans/all
+// Requires: authenticate, authorize("admin")
+// ============================================================
+export const getAllPlatformScans = async (
+  _req: Request,
+  res: Response
+): Promise<void> => {
+  const [scans] = await pool.execute<RowDataPacket[]>(
+    `SELECT s.id, s.user_id, u.name AS user_name, u.email AS user_email, 
+            s.message_text, s.verdict, s.created_at 
+     FROM scans s 
+     LEFT JOIN users u ON s.user_id = u.id 
+     ORDER BY s.created_at DESC`
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "All platform scans retrieved successfully",
+    data: scans,
+  });
+};
+

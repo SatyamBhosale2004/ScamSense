@@ -146,3 +146,64 @@ File: `server/src/controllers/scanController.ts`
 ### Q4: How is scan history protected between users?
 **Answer:** "Endpoints `/api/scans` and `/api/scans/:id` use our `authenticate` middleware. When viewing or deleting a scan, the controller checks `scan.user_id === req.user.id`. If another user tries to access the record, the server returns HTTP 403 Forbidden."
 
+---
+
+## 8. Frontend Scan Page (`ScanPage.tsx`)
+
+File: `client/src/pages/ScanPage.tsx`
+
+### Architecture & Wireframe Layout
+
+The Scan page strictly follows the Excalidraw wireframe design:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                        VALIDATE YOUR MESSAGE                           │
+│                   Check here if msg is a scam or not?                  │
+└────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────┐
+│ MAIN CARD (Pearl White #F2F4FE)                                        │
+│                                                                        │
+│ ┌───────────────────────────┐ ┌──────────────────────────────────────┐ │
+│ │ ENTER MSG                 │ │ MSG REPORT                           │ │
+│ │                           │ │ ┌──────────────┐ ┌─────────────────┐ │ │
+│ │ [ Textarea for message ]  │ │ │ VERDICT BOX  │ │ WHY VERDICT     │ │ │
+│ │                           │ │ │ HIGH RISK /  │ │ - Regex matches │ │ │
+│ │ [ Analyze Button ]        │ │ │ SUSPICIOUS / │ │ - Safe Browsing │ │ │
+│ │                           │ │ │ SAFE /       │ │ ─────────────── │ │ │
+│ │                           │ │ │ UNVERIFIED   │ │ DISCLAIMER BOX  │ │ │
+│ │                           │ │ └──────────────┘ └─────────────────┘ │ │
+│ └───────────────────────────┘ └──────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────┐
+│ SCAN HISTORY                                                           │
+│ (Table with Date, Message snippet, Verdict badge for logged-in users)  │
+│ (Or informative callout prompt for guests)                             │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Frontend Mechanisms:
+
+1. **Dual State Flow:**
+   - On page mount, `useEffect` calls `GET /api/auth/me`. If the user is logged in (`200 OK`), `isLoggedIn` is set to `true` and their history is loaded via `GET /api/scans`.
+   - If not logged in (`401 Unauthorized`), the component gracefully sets `isLoggedIn = false`. Guests can still analyze messages without restriction.
+
+2. **Analysis Submission (`POST /api/analyze`):**
+   - User inputs SMS or URL text and clicks **Analyze**.
+   - React sends `{ text: messageText }` to `/api/analyze` (forwarded via Vite proxy).
+   - Upon response:
+     - Sets `report` state with verdict, findings, and Google Safe Browsing status.
+     - If user is authenticated, calls `loadHistory()` immediately to append the new scan to their table.
+
+3. **High-Contrast Input Styling:**
+   - Uses `lightInputStyles` with `color: "#000000 !important"` and `WebkitTextFillColor: "#000000 !important"` so typed input on the white textarea is always visible and black.
+
+4. **Verdict Badges:**
+   - **`HIGH_RISK`**: Red (`#DC2626`)
+   - **`SUSPICIOUS`**: Amber (`#D97706`)
+   - **`UNVERIFIED`**: Gray (`#4B5563`)
+   - **`SAFE`**: Emerald Green (`#059669`)
+
+

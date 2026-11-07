@@ -219,34 +219,31 @@ INSERT IGNORE INTO question_options (id, question_id, option_text, is_correct) V
 -- 7. Contact Messages table — Stores user contact inquiries
 -- ============================================================
 -- Allows public visitors and registered users to submit questions
--- or report cyber incidents. Admins can review and manage status.
+-- or report cyber incidents. Admins can review inquiries.
 CREATE TABLE IF NOT EXISTS contact_messages (
   id         INT AUTO_INCREMENT PRIMARY KEY,               -- unique message ID
   name       VARCHAR(50)  NOT NULL,                        -- sender's name (2-50 chars)
   email      VARCHAR(100) NOT NULL,                        -- sender's contact email
   subject    VARCHAR(150) NOT NULL,                        -- subject of inquiry (3-150 chars)
   message    TEXT NOT NULL,                                -- detailed message body
-  status     ENUM('new', 'read', 'resolved') NOT NULL DEFAULT 'new', -- admin workflow status
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP           -- submission timestamp
 );
 
 -- Seed Sample Contact Messages for Demonstration
-INSERT IGNORE INTO contact_messages (id, name, email, subject, message, status) VALUES
+INSERT IGNORE INTO contact_messages (id, name, email, subject, message) VALUES
 (
   1,
   'Rahul Sharma',
   'rahul.sharma@example.com',
   'Suspected Electricity Bill Scam SMS',
-  'I received an SMS claiming my electricity will be disconnected tonight at 9:30 PM unless I call a private phone number. Is this a known scam pattern?',
-  'new'
+  'I received an SMS claiming my electricity will be disconnected tonight at 9:30 PM unless I call a private phone number. Is this a known scam pattern?'
 ),
 (
   2,
   'Priya Patel',
   'priya.patel@example.com',
   'Feedback on UPI Quiz',
-  'The UPI quiz was very informative! It helped my parents understand why they should never enter their PIN to receive money from OLX buyers.',
-  'resolved'
+  'The UPI quiz was very informative! It helped my parents understand why they should never enter their PIN to receive money from OLX buyers.'
 );
 
 

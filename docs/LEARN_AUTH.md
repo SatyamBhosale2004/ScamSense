@@ -642,3 +642,49 @@ CREATE TABLE IF NOT EXISTS users (
 ### "What is middleware in Express?"
 > Middleware is a function that runs between the request arriving and the controller handling it. Think of it as a security checkpoint. Our `authenticate` middleware checks the JWT token. Our `authorize` middleware checks the user's role. If they pass, `next()` is called and the request continues. If they fail, the middleware sends an error response and the controller never runs.
 
+---
+
+## 11. Frontend Integration (`AuthContext.tsx` & `LoginPage.tsx`)
+
+### 1. Global Auth Context (`AuthContext.tsx`)
+
+File: `client/src/context/AuthContext.tsx`
+
+**Why do we need a Context?**
+Without Context, every page (Navbar, ScanPage, AdminDashboard) would have to independently check if the user is logged in. React Context acts as a global store:
+
+```tsx
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+```
+
+- When the application mounts, `useEffect` immediately calls `GET /api/auth/me` with `{ credentials: "include" }`.
+- If a valid session cookie exists, the user state (`id`, `name`, `email`, `role`) is populated.
+- When the user clicks **Logout**, `POST /api/auth/logout` clears the cookie and resets `user` to `null`.
+
+**Critical Concept: `{ credentials: "include" }`**
+By default, the browser's `fetch()` API does NOT send cookies cross-origin or across proxies. Passing `{ credentials: "include" }` forces the browser to send the `httpOnly` `token` cookie with the request.
+
+---
+
+### 2. Login & Registration Component (`LoginPage.tsx`)
+
+File: `client/src/pages/LoginPage.tsx`
+
+- Uses a clean Pearl White (`#F2F4FE`) card layout matching the Contact Page.
+- Features high-contrast black text inputs (`lightInputStyles`).
+- Includes a simple Tab switcher:
+  1. **Sign In:** Submits `POST /api/auth/login`. On success, redirects to `/scan`.
+  2. **Create Account:** Submits `POST /api/auth/register`. On success, records the user in MySQL `users` table, triggers the SMTP welcome email, and automatically switches to the Sign In tab.
+- Pre-seeded Demo Credentials hint:
+  - **Admin:** `admin@scamsense.com` / `Admin@123`
+
+---
+
+### 3. Role-Based Navigation & Admin Dashboard (`/admin`)
+
+File: `client/src/pages/admin/AdminDashboard.tsx`
+
+- If logged in as an **Admin** (`role === 'admin'`), the Navbar reveals an **Admin** link.
+- The Admin Dashboard allows reviewing public inquiries submitted on the Contact page, filtering by status (`new`, `read`, `resolved`), searching keywords, and deleting inquiries via `PATCH /api/contact/:id/status` and `DELETE /api/contact/:id`.
+
+

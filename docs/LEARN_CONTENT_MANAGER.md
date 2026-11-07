@@ -281,3 +281,117 @@ app.get("/api/quiz-attempts", authenticate, getUserQuizAttempts);
 ### Q4: How do you protect against SQL injection in dynamic searches?
 **Answer:** "We use MySQL2 connection pooling with parameterized queries (`?`). Even when performing wildcard searches (`LIKE ?`), the search string is passed in the parameters array (e.g. `['%phishing%']`). MySQL treats this value strictly as data, never as executable SQL code."
 
+---
+
+## 10. Frontend Quiz Player (`QuizzesPage.tsx`)
+
+File: `client/src/pages/QuizzesPage.tsx`
+
+### Architecture & Wireframe Layout
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                              TAKE A QUIZ                               │
+└────────────────────────────────────────────────────────────────────────┘
+
+[ Available Quizzes Cards: "Phishing Awareness" | "UPI Security" ]
+                       │ (Click "Start Quiz")
+                       ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│ QUIZ _ NAME (Left)                                  SCORE: -- (Right)  │
+│                                                                        │
+│ ┌────────────────────────────────────────────────────────────────────┐ │
+│ │ QUESTIONS: "You receive an email claiming..."                      │ │
+│ │                                                                    │ │
+│ │ OPTIONS:                                                           │ │
+│ │   ( ) Click link immediately                                       │ │
+│ │   (•) Ignore email and check official netbanking                   │ │
+│ │                                                                    │ │
+│ │                                                     [ NEXT BUTTON ]│ │
+│ └────────────────────────────────────────────────────────────────────┘ │
+│                                                                        │
+│                 [ SUBMIT BUTTON ]       [ RETAKE BUTTON ]              │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Technical Mechanisms:
+
+1. **Inline Single-Page Workflow:**
+   - Quizzes are retrieved from `GET /api/quizzes`.
+   - Selecting a quiz loads its questions inline below via `GET /api/quizzes/:id` without navigating to a separate route or refreshing the page.
+
+2. **Server-Side Grading Submission:**
+   - User clicks **SUBMIT**, sending `{ answers: [{ questionId, selectedOptionId }] }` to `POST /api/quizzes/:id/attempts` with `{ credentials: "include" }`.
+   - The backend validates the choices, returns the score and question explanations, and records the attempt into the MySQL `quiz_attempts` table if the user is authenticated.
+
+3. **Instant Post-Submit Visual Feedback:**
+   - Correct options are highlighted in soft green (`#D1FAE5`).
+   - Incorrect user choices are highlighted in soft red (`#FEE2E2`).
+   - The server's educational `explanation` is rendered in an amber callout box to reinforce why the answer is correct.
+
+4. **Retake Functionality:**
+   - Clicking **RETAKE** clears selected answers, resets the `SCORE:` header back to `--`, and returns to Question 1.
+
+---
+
+## 11. Articles Page (`/articles`) Frontend Architecture
+
+Following the Excalidraw wireframe, the public Articles page presents cybersecurity awareness material in clean Pearl White (`#F2F4FE`) cards:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                              ARTICLES                                  │
+│                                                                        │
+│   ARTICLE 1                                ARTICLE 2                   │
+│ ┌───────────────────────────────┐        ┌───────────────────────────┐ │
+│ │ [PHISHING]         11/7/2026  │        │ [UPI]          11/7/2026  │ │
+│ │                               │        │                           │ │
+│ │ How to Spot Phishing Links    │        │ Understanding UPI Scams   │ │
+│ │ ┌───────────────────────────┐ │        │ ┌───────────────────────┐ │ │
+│ │ │ Scrollable Article Body   │ │        │ │ Scrollable Body       │ │ │
+│ │ │ • Subheadings             │ │        │ │ • Golden Rule of UPI  │ │ │
+│ │ │ • Red flag bullet points  │ │        │ │ • QR Code Frauds      │ │ │
+│ │ │ • Safety takeaways        │ │        │ │ • Screen sharing apps │ │ │
+│ │ └───────────────────────────┘ │        │ └───────────────────────┘ │ │
+│ └───────────────────────────────┘        └───────────────────────────┘ │
+│                                                                        │
+│                                [ MORE ]                                │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Technical Patterns:
+1. **Readable Structured Formatting (Not One Big Dense Paragraph):**
+   - Articles stored in MySQL contain structured markdown (`### Subheadings`, `• Bullet Points`, `**bold terms**`).
+   - `renderFormattedArticle()` parses blocks into clean subheadings, bullet markers, and paragraph spans.
+2. **Scrollable Card Body:**
+   - Card body container uses `maxHeight: '360px'` with `overflowY: 'auto'` and clean custom scrollbars, preventing ultra-long articles from stretching the grid unevenly.
+3. **Interactive Pagination / Toggle:**
+   - `visibleCount` initially shows 2 articles matching the wireframe layout.
+   - The **MORE** button expands to reveal additional awareness articles.
+
+---
+
+## 12. Admin Dashboard (`/admin`) Multi-Tab CRUD Architecture
+
+The admin control panel gives administrators full visibility and control over all platform modules via Material UI `<Tabs>`:
+
+1. **Tab 0 — Contact Inquiries:**
+   - Directly displays contact submissions with real-time keyword search.
+   - Removed legacy `status` column and filter buttons for a streamlined review experience.
+   - Includes instant row deletion (`DELETE /api/contact/:id`).
+2. **Tab 1 — Platform Scans:**
+   - Displays all scam scans run across the platform (`GET /api/scans/all`).
+   - Shows user identity (or guest indicator), scanned message snippet, verdict risk badge (`HIGH RISK`, `SUSPICIOUS`, `SAFE`, `UNVERIFIED`), and delete action.
+3. **Tab 2 — Quizzes Manager:**
+   - Table of quizzes with ID, Title, Category, and Description.
+   - **Create Quiz Modal:** Form submitting `POST /api/quizzes`.
+   - **Add Question Modal:** Form submitting `POST /api/quizzes/:id/questions` with question text, explanation, 4 options, and radio selection for the correct option.
+   - **Delete Quiz:** Calls `DELETE /api/quizzes/:id` (cascades to questions & options).
+4. **Tab 3 — Articles Manager:**
+   - Table of articles with ID, Title, Category, and Published Date.
+   - **Create Article Modal:** Submits `POST /api/articles`.
+   - **Edit Article Modal:** Pre-populates selected article and submits `PUT /api/articles/:id`.
+   - **Delete Article:** Calls `DELETE /api/articles/:id`.
+
+
+

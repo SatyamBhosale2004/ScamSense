@@ -47,11 +47,6 @@ const submitContactSchema = z.object({
     .trim(),
 });
 
-// Schema for updating the status of a contact message
-const updateStatusSchema = z.object({
-  status: z.enum(["new", "read", "resolved"]),
-});
-
 // ---- Interface for Contact Message row from MySQL ----
 interface ContactMessageRow extends RowDataPacket {
   id: number;
@@ -59,7 +54,6 @@ interface ContactMessageRow extends RowDataPacket {
   email: string;
   subject: string;
   message: string;
-  status: "new" | "read" | "resolved";
   created_at: Date;
 }
 
@@ -89,9 +83,8 @@ export const submitContactMessage = async (
   const { name, email, subject, message } = result.data;
 
   // Step 3: Insert the contact inquiry into MySQL
-  // Default status is set to 'new'
   const [insertResult] = await pool.execute<ResultSetHeader>(
-    "INSERT INTO contact_messages (name, email, subject, message, status) VALUES (?, ?, ?, ?, 'new')",
+    "INSERT INTO contact_messages (name, email, subject, message) VALUES (?, ?, ?, ?)",
     [name, email, subject, message]
   );
 
@@ -104,7 +97,6 @@ export const submitContactMessage = async (
       name,
       email,
       subject,
-      status: "new",
     },
   });
 };
@@ -113,7 +105,7 @@ export const submitContactMessage = async (
 // 2. GET ALL CONTACT MESSAGES — Admin only
 // ============================================================
 // GET /api/contact
-// Query params: ?status=new|read|resolved&search=electricity
+// Query params: ?search=keyword
 // Requires: authenticate, authorize("admin")
 // ============================================================
 export const getAllContactMessages = async (
@@ -121,33 +113,26 @@ export const getAllContactMessages = async (
   res: Response
 ): Promise<void> => {
   // Step 1: Read optional query parameters
-  const status = req.query.status as string | undefined;
   const search = req.query.search as string | undefined;
 
   // Step 2: Build dynamic SQL query
-  let query = "SELECT id, name, email, subject, message, status, created_at FROM contact_messages WHERE 1=1";
+  let query = "SELECT id, name, email, subject, message, created_at FROM contact_messages WHERE 1=1";
   const params: (string | number)[] = [];
 
-  // Step 3: Filter by status if provided
-  if (status) {
-    query += " AND status = ?";
-    params.push(status.toLowerCase().trim());
-  }
-
-  // Step 4: Search across sender name, email, subject, or message body
+  // Step 3: Search across sender name, email, subject, or message body
   if (search) {
     query += " AND (name LIKE ? OR email LIKE ? OR subject LIKE ? OR message LIKE ?)";
     const wildcard = `%${search.trim()}%`;
     params.push(wildcard, wildcard, wildcard, wildcard);
   }
 
-  // Step 5: Order newest inquiries first
+  // Step 4: Order newest inquiries first
   query += " ORDER BY created_at DESC";
 
-  // Step 6: Execute query safely using parameterized array
+  // Step 5: Execute query safely using parameterized array
   const [messages] = await pool.execute<ContactMessageRow[]>(query, params);
 
-  // Step 7: Respond with list
+  // Step 6: Respond with list
   res.status(200).json({
     success: true,
     message: "Contact messages retrieved successfully",
@@ -177,7 +162,7 @@ export const getContactMessageById = async (
 
   // Step 2: Query database for the specific message
   const [messages] = await pool.execute<ContactMessageRow[]>(
-    "SELECT id, name, email, subject, message, status, created_at FROM contact_messages WHERE id = ?",
+    "SELECT id, name, email, subject, message, created_at FROM contact_messages WHERE id = ?",
     [messageId]
   );
 
@@ -198,69 +183,15 @@ export const getContactMessageById = async (
 };
 
 // ============================================================
-// 4. UPDATE MESSAGE STATUS — Admin only
-// ============================================================
-// PATCH /api/contact/:id/status
-// Body: { status: "read" | "resolved" | "new" }
-// Requires: authenticate, authorize("admin")
+// 4. UPDATE MESSAGE STATUS — Deprecated / No-op
 // ============================================================
 export const updateMessageStatus = async (
-  req: Request,
+  _req: Request,
   res: Response
 ): Promise<void> => {
-  // Step 1: Validate message ID
-  const messageId = parseInt(req.params.id as string, 10);
-  if (isNaN(messageId) || messageId <= 0) {
-    res.status(400).json({
-      success: false,
-      message: "Invalid message ID",
-    });
-    return;
-  }
-
-  // Step 2: Validate request body
-  const result = updateStatusSchema.safeParse(req.body);
-  if (!result.success) {
-    const firstError = result.error.issues[0]?.message ?? "Invalid status";
-    res.status(400).json({
-      success: false,
-      message: firstError,
-    });
-    return;
-  }
-
-  const { status } = result.data;
-
-  // Step 3: Check if message exists
-  const [existingMessages] = await pool.execute<ContactMessageRow[]>(
-    "SELECT id FROM contact_messages WHERE id = ?",
-    [messageId]
-  );
-
-  if (existingMessages.length === 0) {
-    res.status(404).json({
-      success: false,
-      message: "Contact message not found",
-    });
-    return;
-  }
-
-  // Step 4: Update status in database
-  await pool.execute(
-    "UPDATE contact_messages SET status = ? WHERE id = ?",
-    [status, messageId]
-  );
-
-  // Step 5: Fetch and return updated record
-  const [updatedMessages] = await pool.execute<ContactMessageRow[]>(
-    "SELECT id, name, email, subject, message, status, created_at FROM contact_messages WHERE id = ?",
-    [messageId]
-  );
-
   res.status(200).json({
     success: true,
-    message: `Message status updated to '${status}' successfully`,
-    data: updatedMessages[0],
+    message: "Status column has been removed; operation skipped",
   });
 };
 
