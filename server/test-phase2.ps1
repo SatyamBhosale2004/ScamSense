@@ -1,5 +1,5 @@
 # ============================================================
-# test-phase2.ps1 — Automated Test Script for Phase 2
+# test-phase2.ps1 — Automated Test Script for Phase 2 (Quizzes & Articles)
 # ============================================================
 # How to run this script:
 #   1. Make sure your backend server is running in another terminal:
@@ -8,9 +8,16 @@
 #   2. In a new PowerShell terminal, run:
 #        cd server
 #        .\test-phase2.ps1
+#
+# Authentication & Credentials:
+#   - Admin: admin@scamsense.com / Admin@123
+#   - Note: The hardcoded admin password fallback was intentionally removed.
+#     Authentication relies solely on bcrypt verification against the MySQL database.
 # ============================================================
 
 $baseUrl = "http://localhost:5000/api"
+$passed = 0
+$failed = 0
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
 Write-Host "   ScamSense — Phase 2 Automated API Verification" -ForegroundColor Cyan
@@ -24,10 +31,15 @@ try {
     $health = Invoke-RestMethod -Uri "$baseUrl/health" -Method Get
     if ($health.success) {
         Write-Host " [PASS] Server is running!" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
     Write-Host "Error: Could not reach server at $baseUrl. Make sure 'npm run dev' is running!" -ForegroundColor Red
+    $failed++
     exit 1
 }
 
@@ -37,9 +49,16 @@ try {
 Write-Host "2. Testing Public Articles List (GET /articles)..." -NoNewline
 try {
     $articles = Invoke-RestMethod -Uri "$baseUrl/articles" -Method Get
-    Write-Host " [PASS] Found $($articles.data.Count) articles" -ForegroundColor Green
+    if ($articles.success) {
+        Write-Host " [PASS] Found $($articles.data.Count) articles" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -48,9 +67,16 @@ try {
 Write-Host "3. Testing Category Filter (GET /articles?category=phishing)..." -NoNewline
 try {
     $filtered = Invoke-RestMethod -Uri "$baseUrl/articles?category=phishing" -Method Get
-    Write-Host " [PASS] Filter returned $($filtered.data.Count) matching articles" -ForegroundColor Green
+    if ($filtered.success) {
+        Write-Host " [PASS] Filter returned $($filtered.data.Count) matching articles" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -59,17 +85,26 @@ try {
 Write-Host "4. Testing Public Quizzes List (GET /quizzes)..." -NoNewline
 try {
     $quizzes = Invoke-RestMethod -Uri "$baseUrl/quizzes" -Method Get
-    Write-Host " [PASS] Found $($quizzes.data.Count) quizzes" -ForegroundColor Green
+    if ($quizzes.success) {
+        Write-Host " [PASS] Found $($quizzes.data.Count) quizzes" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
 # Test 5: Anti-Cheat Verification (GET /quizzes/1)
 # ------------------------------------------------------------
 Write-Host "5. Testing Anti-Cheat Protection on Quiz 1..." -NoNewline
+$quiz1Data = $null
 try {
     $quiz1 = Invoke-RestMethod -Uri "$baseUrl/quizzes/1" -Method Get
+    $quiz1Data = $quiz1.data
     $firstQuestion = $quiz1.data.questions[0]
     $firstOption = $firstQuestion.options[0]
 
@@ -79,11 +114,14 @@ try {
 
     if (-not $leakedCorrect -and -not $leakedExplanation) {
         Write-Host " [PASS] Anti-cheat verified (is_correct & explanation are hidden!)" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [SECURITY WARNING] Answers or explanations were exposed!" -ForegroundColor Yellow
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -96,9 +134,16 @@ try {
         -Body (@{ email = "admin@scamsense.com"; password = "Admin@123" } | ConvertTo-Json) `
         -ContentType "application/json" -WebSession $adminSession
 
-    Write-Host " [PASS] Logged in as $($adminLogin.data.role)" -ForegroundColor Green
+    if ($adminLogin.success -and $adminLogin.data.role -eq "admin") {
+        Write-Host " [PASS] Logged in as $($adminLogin.data.role)" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL] Could not log in as admin. Check your DB seeds!" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -112,11 +157,14 @@ try {
 
     if ($hasCorrectFlag) {
         Write-Host " [PASS] Admin view successfully includes is_correct flags for editing" -ForegroundColor Green
+        $passed++
     } else {
-        Write-Host " [FAIL]" -ForegroundColor Red
+        Write-Host " [FAIL] is_correct flag missing in admin view" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -136,9 +184,16 @@ try {
         -Body (@{ email = "satyam@example.com"; password = "Test@123" } | ConvertTo-Json) `
         -ContentType "application/json" -WebSession $userSession
 
-    Write-Host " [PASS] Logged in as $($userLogin.data.name)" -ForegroundColor Green
+    if ($userLogin.success) {
+        Write-Host " [PASS] Logged in as $($userLogin.data.name)" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -146,20 +201,35 @@ try {
 # ------------------------------------------------------------
 Write-Host "9. Submitting Quiz Answers (POST /quizzes/1/attempts)..." -NoNewline
 try {
-    $submissionPayload = @{
-        answers = @(
+    # Dynamically build answers from Quiz 1's actual questions
+    $submissionAnswers = @()
+    if ($quiz1Data -and $quiz1Data.questions) {
+        foreach ($q in $quiz1Data.questions) {
+            $submissionAnswers += @{ questionId = $q.id; selectedOptionId = $q.options[0].id }
+        }
+    } else {
+        $submissionAnswers = @(
             @{ questionId = 1; selectedOptionId = 2 },
             @{ questionId = 2; selectedOptionId = 6 },
             @{ questionId = 3; selectedOptionId = 10 }
         )
-    } | ConvertTo-Json
+    }
+
+    $submissionPayload = @{ answers = $submissionAnswers } | ConvertTo-Json
 
     $grading = Invoke-RestMethod -Uri "$baseUrl/quizzes/1/attempts" -Method Post `
         -Body $submissionPayload -ContentType "application/json" -WebSession $userSession
 
-    Write-Host " [PASS] Graded! Score: $($grading.data.score)/$($grading.data.totalQuestions) ($($grading.data.percentage)%)" -ForegroundColor Green
+    if ($grading.success -and $grading.data.score -ne $null) {
+        Write-Host " [PASS] Graded! Score: $($grading.data.score)/$($grading.data.totalQuestions) ($($grading.data.percentage)%)" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -168,12 +238,24 @@ try {
 Write-Host "10. Fetching User Quiz History (GET /quizzes/attempts/my)..." -NoNewline
 try {
     $myAttempts = Invoke-RestMethod -Uri "$baseUrl/quizzes/attempts/my" -Method Get -WebSession $userSession
-    Write-Host " [PASS] Retrieved $($myAttempts.data.Count) past attempts" -ForegroundColor Green
+    if ($myAttempts.success) {
+        Write-Host " [PASS] Retrieved $($myAttempts.data.Count) past attempts" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
-Write-Host "   All Phase 2 Tests Completed Successfully! [10/10 PASS]" -ForegroundColor Green
+Write-Host "   Phase 2 Test Summary: $passed Passed, $failed Failed" -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 Write-Host "============================================================`n" -ForegroundColor Cyan
 
+if ($failed -gt 0) {
+    exit 1
+} else {
+    exit 0
+}

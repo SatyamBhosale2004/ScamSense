@@ -183,20 +183,7 @@ export const getContactMessageById = async (
 };
 
 // ============================================================
-// 4. UPDATE MESSAGE STATUS — Deprecated / No-op
-// ============================================================
-export const updateMessageStatus = async (
-  _req: Request,
-  res: Response
-): Promise<void> => {
-  res.status(200).json({
-    success: true,
-    message: "Status column has been removed; operation skipped",
-  });
-};
-
-// ============================================================
-// 5. DELETE CONTACT MESSAGE — Admin only
+// 4. DELETE CONTACT MESSAGE — Admin only
 // ============================================================
 // DELETE /api/contact/:id
 // Requires: authenticate, authorize("admin")

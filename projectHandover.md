@@ -198,9 +198,8 @@ ScamSense/
 | `DELETE` | `/api/quizzes/questions/:qid` | Protected | `admin` | Delete question |
 | **Contact Us** | | | | |
 | `POST` | `/api/contact` | Public | All | Submit inquiry / report scam |
-| `GET` | `/api/contact` | Protected | `admin` | View inquiries (`?status=` / `?search=`) |
+| `GET` | `/api/contact` | Protected | `admin` | View inquiries (supports `?search=`) |
 | `GET` | `/api/contact/:id` | Protected | `admin` | View inquiry details |
-| `PATCH` | `/api/contact/:id/status` | Protected | `admin` | Update status (`new`, `read`, `resolved`) |
 | `DELETE` | `/api/contact/:id` | Protected | `admin` | Delete inquiry |
 | **Scam Analyzer** | | | | |
 | `POST` | `/api/analyze` | Public / User | All | Analyze message with regex patterns & Google Safe Browsing |

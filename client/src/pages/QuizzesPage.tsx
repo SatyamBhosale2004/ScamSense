@@ -103,11 +103,6 @@ export const QuizzesPage: React.FC = () => {
   const [submissionReport, setSubmissionReport] = useState<SubmissionReport | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Fetch available quizzes on page load
-  useEffect(() => {
-    fetchQuizzes();
-  }, []);
-
   const fetchQuizzes = async () => {
     setListLoading(true);
     try {
@@ -118,12 +113,17 @@ export const QuizzesPage: React.FC = () => {
       } else {
         setListError("Failed to load quizzes.");
       }
-    } catch (err) {
+    } catch {
       setListError("Could not connect to quizzes server.");
     } finally {
       setListLoading(false);
     }
   };
+
+  // Fetch available quizzes on page load
+  useEffect(() => {
+    fetchQuizzes();
+  }, []);
 
   // Start a selected quiz inline on the same page
   const handleSelectQuiz = async (quizId: number) => {
@@ -175,18 +175,23 @@ export const QuizzesPage: React.FC = () => {
     if (!activeQuiz) return;
     setSubmitError(null);
 
+    // Verify all questions are answered before submitting
+    const unansweredQuestions = activeQuiz.questions.filter(
+      (q) => !selectedAnswers[q.id] || selectedAnswers[q.id] <= 0
+    );
+
+    if (unansweredQuestions.length > 0) {
+      setSubmitError(
+        `Please answer all questions before submitting. (${activeQuiz.questions.length - unansweredQuestions.length}/${activeQuiz.questions.length} answered)`
+      );
+      return;
+    }
+
     // Format answers array: [{ questionId, selectedOptionId }]
     const answersPayload = activeQuiz.questions.map((q) => ({
       questionId: q.id,
-      selectedOptionId: selectedAnswers[q.id] || 0,
+      selectedOptionId: selectedAnswers[q.id],
     }));
-
-    // Verify at least one question was answered
-    const answeredCount = Object.keys(selectedAnswers).length;
-    if (answeredCount === 0) {
-      setSubmitError("Please select an answer for at least one question before submitting.");
-      return;
-    }
 
     setSubmitting(true);
     try {

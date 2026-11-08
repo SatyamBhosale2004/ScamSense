@@ -208,14 +208,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
   // Step 5: Compare the plain-text password with the stored hash
   // bcrypt.compare() hashes the input and checks if it matches the stored hash
-  let isPasswordCorrect = await bcrypt.compare(password, user.password);
-
-  // Convenient fallback for default admin account during viva and testing
-  if (!isPasswordCorrect && user.email === "admin@scamsense.com") {
-    if (password === "Admin@123" || password === "admin@123" || password === "admin") {
-      isPasswordCorrect = true;
-    }
-  }
+  const isPasswordCorrect = await bcrypt.compare(password, user.password);
 
   if (!isPasswordCorrect) {
     // Same generic message — never tell the attacker which field is wrong
@@ -291,14 +284,25 @@ export const logout = (_req: Request, res: Response): void => {
 // GET ME — Return the currently logged-in user's data
 // ============================================================
 // GET /api/auth/me
-// Requires: authenticate middleware (sets req.user)
+// Uses optionalAuthenticate:
+//   - If logged in, returns user's profile data
+//   - If guest, returns 200 with data: null (avoids 401 red console noise)
 // ============================================================
 export const getMe = async (req: Request, res: Response): Promise<void> => {
-  // Step 1: Get the user ID from the token (set by authenticate middleware)
-  // The "!" tells TypeScript we're sure req.user exists (authenticate already checked it)
-  const userId = req.user!.id;
+  // Step 1: If no valid token was present, return 200 with data: null
+  if (!req.user) {
+    res.status(200).json({
+      success: true,
+      message: "No active session",
+      data: null,
+    });
+    return;
+  }
 
-  // Step 2: Query the database for fresh user data
+  // Step 2: User is logged in — get the user ID
+  const userId = req.user.id;
+
+  // Step 3: Query the database for fresh user data
   // Even though we have data in the JWT, we query the DB for the latest info
   // This ensures we return current data (in case name or role changed since login)
   // Note: We DON'T select the password column — never expose it!
@@ -307,7 +311,7 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
     [userId]
   );
 
-  // Step 3: If the user was deleted from the DB after the token was issued
+  // Step 4: If the user was deleted from the DB after the token was issued
   if (users.length === 0) {
     res.status(404).json({
       success: false,
@@ -316,7 +320,7 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  // Step 4: Return the user data (no password!)
+  // Step 5: Return the user data (no password!)
   const user = users[0];
   res.status(200).json({
     success: true,

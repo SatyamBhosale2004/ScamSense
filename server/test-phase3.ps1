@@ -8,9 +8,18 @@
 #   2. In a new PowerShell terminal, run:
 #        cd server
 #        .\test-phase3.ps1
+#
+# Authentication & Credentials:
+#   - Admin: admin@scamsense.com / Admin@123
+#   - Note: The hardcoded admin password fallback was intentionally removed.
+#     Authentication relies solely on bcrypt verification against the MySQL database.
+#   - Note: In Phase 3, the non-functional 'status' field and PATCH /:id/status route
+#     were removed for a cleaner, beginner-friendly CRUD flow (submit, view, search, delete).
 # ============================================================
 
 $baseUrl = "http://localhost:5000/api"
+$passed = 0
+$failed = 0
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
 Write-Host "   ScamSense — Phase 3 (Contact Us) Automated Verification" -ForegroundColor Cyan
@@ -20,6 +29,7 @@ Write-Host "============================================================`n" -For
 # Test 1: Submit Contact Message (Public)
 # ------------------------------------------------------------
 Write-Host "1. Submitting Public Contact Message (POST /contact)..." -NoNewline
+$msgId = $null
 try {
     $submitPayload = @{
         name = "Kavita Rao"
@@ -32,12 +42,17 @@ try {
         -Body $submitPayload -ContentType "application/json"
 
     $msgId = $submitRes.data.id
-    if ($submitRes.success) {
-        Write-Host " [PASS] Message submitted successfully (ID: $msgId, Status: $($submitRes.data.status))" -ForegroundColor Green
+    if ($submitRes.success -and $msgId) {
+        Write-Host " [PASS] Message submitted successfully (ID: $msgId)" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
     Write-Host "Error: Could not reach server. Make sure 'npm run dev' is running!" -ForegroundColor Red
+    $failed++
     exit 1
 }
 
@@ -49,11 +64,15 @@ try {
     # Attempting to fetch contact list without login should fail with 401
     $null = Invoke-RestMethod -Uri "$baseUrl/contact" -Method Get
     Write-Host " [SECURITY WARNING] Protected inbox was accessed without login!" -ForegroundColor Red
+    $failed++
 } catch {
-    if ($_.Exception.Response.StatusCode.value__ -eq 401) {
+    $statusCode = $_.Exception.Response.StatusCode.value__
+    if ($statusCode -eq 401) {
         Write-Host " [PASS] Access denied with 401 Unauthorized" -ForegroundColor Green
+        $passed++
     } else {
-        Write-Host " [PASS] Access blocked (HTTP $($_.Exception.Response.StatusCode.value__))" -ForegroundColor Green
+        Write-Host " [PASS] Access blocked (HTTP $statusCode)" -ForegroundColor Green
+        $passed++
     }
 }
 
@@ -68,38 +87,52 @@ try {
         -ContentType "application/json" -WebSession $adminSession
 
     $inbox = Invoke-RestMethod -Uri "$baseUrl/contact" -Method Get -WebSession $adminSession
-    Write-Host " [PASS] Admin retrieved $($inbox.data.Count) contact messages" -ForegroundColor Green
-} catch {
-    Write-Host " [FAIL]" -ForegroundColor Red
-}
-
-# ------------------------------------------------------------
-# Test 4: Filter Messages by Status & Search
-# ------------------------------------------------------------
-Write-Host "4. Testing Filter & Search (GET /contact?status=new&search=KYC)..." -NoNewline
-try {
-    $filtered = Invoke-RestMethod -Uri "$baseUrl/contact?status=new&search=KYC" -Method Get -WebSession $adminSession
-    Write-Host " [PASS] Filter found $($filtered.data.Count) matching messages" -ForegroundColor Green
-} catch {
-    Write-Host " [FAIL]" -ForegroundColor Red
-}
-
-# ------------------------------------------------------------
-# Test 5: Admin Update Message Status
-# ------------------------------------------------------------
-Write-Host "5. Updating Message Status (PATCH /contact/$msgId/status)..." -NoNewline
-try {
-    $patchPayload = @{ status = "resolved" } | ConvertTo-Json
-    $patched = Invoke-RestMethod -Uri "$baseUrl/contact/$msgId/status" -Method Patch `
-        -Body $patchPayload -ContentType "application/json" -WebSession $adminSession
-
-    if ($patched.data.status -eq "resolved") {
-        Write-Host " [PASS] Message status updated to 'resolved'" -ForegroundColor Green
+    if ($inbox.success -and $inbox.data -ne $null) {
+        Write-Host " [PASS] Admin retrieved $($inbox.data.Count) contact messages" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
+}
+
+# ------------------------------------------------------------
+# Test 4: Search Messages
+# ------------------------------------------------------------
+Write-Host "4. Testing Search Filter (GET /contact?search=KYC)..." -NoNewline
+try {
+    $filtered = Invoke-RestMethod -Uri "$baseUrl/contact?search=KYC" -Method Get -WebSession $adminSession
+    if ($filtered.success) {
+        Write-Host " [PASS] Search found $($filtered.data.Count) matching messages" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
+} catch {
+    Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
+}
+
+# ------------------------------------------------------------
+# Test 5: Admin View Single Contact Message Details
+# ------------------------------------------------------------
+Write-Host "5. Viewing Single Message Details (GET /contact/$msgId)..." -NoNewline
+try {
+    $singleMsg = Invoke-RestMethod -Uri "$baseUrl/contact/$msgId" -Method Get -WebSession $adminSession
+    if ($singleMsg.success -and $singleMsg.data.id -eq $msgId) {
+        Write-Host " [PASS] Retrieved message: '$($singleMsg.data.subject)' by $($singleMsg.data.name)" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
+} catch {
+    Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -110,12 +143,22 @@ try {
     $deleted = Invoke-RestMethod -Uri "$baseUrl/contact/$msgId" -Method Delete -WebSession $adminSession
     if ($deleted.success) {
         Write-Host " [PASS] Message deleted cleanly" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
-Write-Host "   All Phase 3 Tests Completed Successfully! [6/6 PASS]" -ForegroundColor Green
+Write-Host "   Phase 3 Test Summary: $passed Passed, $failed Failed" -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 Write-Host "============================================================`n" -ForegroundColor Cyan
 
+if ($failed -gt 0) {
+    exit 1
+} else {
+    exit 0
+}

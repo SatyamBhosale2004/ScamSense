@@ -23,6 +23,8 @@ Roles:
 - `user` (Regular student/visitor)
 - `admin` (Content Manager / Platform Administrator)
 
+> **Security Note:** Default pre-seeded admin credentials are `admin@scamsense.com` / `Admin@123`. All hardcoded fallback checks have been removed; passwords are authenticated strictly via `bcrypt.compare` against the MySQL `users` table. The default admin password MUST be changed before deploying to any public or production environment.
+
 ---
 
 ## 3. Educational Articles
@@ -44,12 +46,12 @@ Roles:
 |---|---|---|---|---|
 | `GET` | `/api/quizzes` | Public | All | List all active quizzes with question count |
 | `GET` | `/api/quizzes/:id` | Public | All | Get quiz questions & choices (correct answers hidden) |
-| `POST` | `/api/quizzes/:id/attempts` | Protected | `user`, `admin` | Submit answers, receive score & feedback |
-| `POST` | `/api/quizzes/:id/submit` | Protected | `user`, `admin` | Alias for submission |
+| `POST` | `/api/quizzes/:id/attempts` | Optional Auth | All | Submit answers, receive score & feedback (guest graded on the fly; logged-in attempts saved to DB) |
+| `POST` | `/api/quizzes/:id/submit` | Optional Auth | All | Alias for submission |
 | `GET` | `/api/quizzes/attempts/my` | Protected | `user`, `admin` | Get own past quiz attempts |
 | `GET` | `/api/quiz-attempts` | Protected | `user`, `admin` | Alias for own quiz attempts |
 
-> **Anti-Cheat Note:** `GET /api/quizzes/:id` never delivers `is_correct` flags or explanations to clients prior to submission. Scoring and validation are strictly performed server-side.
+> **Anti-Cheat Note:** `GET /api/quizzes/:id` never delivers `is_correct` flags or explanations to clients prior to submission. Scoring and validation are strictly performed server-side. Additionally, questions must have exactly one option marked as correct (`is_correct: true`).
 
 ### Admin / Content Manager Endpoints
 | Method | Endpoint | Protection | Allowed Roles | Description |
@@ -135,10 +137,11 @@ Verdicts:
 | Method | Endpoint | Protection | Allowed Roles | Description |
 |---|---|---|---|---|
 | `POST` | `/api/contact` | Public | All | Submit contact inquiry or fraud report |
-| `GET` | `/api/contact` | Protected | `admin` | View all inquiries (supports `?status=` and `?search=`) |
+| `GET` | `/api/contact` | Protected | `admin` | View all inquiries (supports `?search=`) |
 | `GET` | `/api/contact/:id` | Protected | `admin` | View single inquiry details |
-| `PATCH` | `/api/contact/:id/status` | Protected | `admin` | Update status (`new`, `read`, `resolved`) |
 | `DELETE` | `/api/contact/:id` | Protected | `admin` | Delete inquiry |
+
+> **Design Note:** The legacy `status` column and `PATCH /:id/status` route were removed to create a clean, beginner-friendly CRUD workflow (submit, view, search, delete) tailored for student project evaluation.
 
 ---
 
@@ -149,3 +152,4 @@ Verdicts:
 - Return consistent JSON responses: `{ success: boolean, message: string, data?: any }`.
 - Never expose passwords or session secrets.
 - Verify ownership and enforce role permissions in Express middleware.
+- Configurable CORS via `CLIENT_URL` environment variable (defaults to `http://localhost:5173` if unset).

@@ -11,7 +11,7 @@
 
 import { Router } from "express"; // Express Router groups related routes together
 import { register, login, logout, getMe } from "../controllers/authController.js"; // our controller functions
-import { authenticate } from "../middleware/authMiddleware.js"; // middleware to verify JWT
+import { optionalAuthenticate } from "../middleware/authMiddleware.js"; // middleware to verify JWT if present
 
 // ---- Create a new router instance ----
 const router = Router();
@@ -27,13 +27,12 @@ router.post("/login", login);
 // POST /api/auth/logout — Clear the JWT cookie (POST because it changes state)
 router.post("/logout", logout);
 
-// ---- Protected routes (must be logged in) ----
+// ---- Profile / Session route ----
 
-// GET /api/auth/me — Get the current user's data
-// The "authenticate" middleware runs first to check the JWT token
-// If the token is valid, it calls next() and getMe runs
-// If the token is invalid, authenticate sends a 401 and getMe never runs
-router.get("/me", authenticate, getMe);
+// GET /api/auth/me — Get the current user's data (or data: null if guest)
+// Uses optionalAuthenticate so guests receive 200 with data: null rather than
+// polluting browser consoles with red 401 error messages on initial app load.
+router.get("/me", optionalAuthenticate, getMe);
 
 // ---- Export the router so app.ts can mount it ----
 export default router;

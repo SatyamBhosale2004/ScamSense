@@ -305,7 +305,7 @@ export const AdminDashboard: React.FC = () => {
         setActionFeedback({ type: "success", message: `Message #${id} deleted successfully.` });
         fetchMessages();
       }
-    } catch (err) {
+    } catch {
       setActionFeedback({ type: "error", message: "Failed to delete message." });
     }
   };
@@ -321,7 +321,7 @@ export const AdminDashboard: React.FC = () => {
         setActionFeedback({ type: "success", message: `Scan #${id} deleted.` });
         fetchScans();
       }
-    } catch (err) {
+    } catch {
       setActionFeedback({ type: "error", message: "Failed to delete scan." });
     }
   };
@@ -380,7 +380,7 @@ export const AdminDashboard: React.FC = () => {
         const errJson = await res.json();
         setDialogError(errJson.message || "Failed to create quiz.");
       }
-    } catch (err) {
+    } catch {
       setDialogError("Failed to create quiz. Please try again.");
     }
   };
@@ -393,7 +393,7 @@ export const AdminDashboard: React.FC = () => {
         setActionFeedback({ type: "success", message: `Quiz #${id} deleted successfully.` });
         fetchQuizzes();
       }
-    } catch (err) {
+    } catch {
       setActionFeedback({ type: "error", message: "Failed to delete quiz." });
     }
   };
@@ -453,7 +453,7 @@ export const AdminDashboard: React.FC = () => {
         const errJson = await res.json();
         setDialogError(errJson.message || "Failed to add question.");
       }
-    } catch (err) {
+    } catch {
       setDialogError("Network error. Failed to add question.");
     }
   };
@@ -522,7 +522,7 @@ export const AdminDashboard: React.FC = () => {
         const errJson = await res.json();
         setDialogError(errJson.message || "Failed to save article.");
       }
-    } catch (err) {
+    } catch {
       setDialogError("Network error. Failed to save article.");
     }
   };
@@ -535,7 +535,7 @@ export const AdminDashboard: React.FC = () => {
         setActionFeedback({ type: "success", message: `Article #${id} deleted successfully.` });
         fetchArticles();
       }
-    } catch (err) {
+    } catch {
       setActionFeedback({ type: "error", message: "Failed to delete article." });
     }
   };
@@ -623,13 +623,18 @@ export const AdminDashboard: React.FC = () => {
           <Tabs
             value={currentTab}
             onChange={(_, val) => setCurrentTab(val)}
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
             sx={{
               "& .MuiTab-root": {
                 color: "#9CA3AF",
                 fontWeight: 700,
-                fontSize: { xs: "0.9rem", sm: "1.05rem" },
+                fontSize: { xs: "0.85rem", sm: "1.05rem" },
                 textTransform: "none",
                 minHeight: "48px",
+                minWidth: { xs: "auto", sm: 130 },
+                px: { xs: 1.5, sm: 2.5 },
                 "&.Mui-selected": {
                   color: "#E7FE55",
                 },
@@ -656,7 +661,7 @@ export const AdminDashboard: React.FC = () => {
               <Typography variant="h5" sx={{ fontWeight: 800, color: "#000000" }}>
                 Contact Messages & Inquiries
               </Typography>
-              <Box sx={{ minWidth: 280 }}>
+              <Box sx={{ width: { xs: "100%", sm: "auto" }, minWidth: { xs: "100%", sm: 280 } }}>
                 <TextField
                   fullWidth
                   size="small"
@@ -679,7 +684,7 @@ export const AdminDashboard: React.FC = () => {
                 </Typography>
               </Box>
             ) : (
-              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px" }}>
+              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px", overflowX: "auto" }}>
                 <Table>
                   <TableHead sx={{ backgroundColor: "#F3F4F6" }}>
                     <TableRow>
@@ -741,7 +746,7 @@ export const AdminDashboard: React.FC = () => {
               <Typography variant="h5" sx={{ fontWeight: 800, color: "#000000" }}>
                 All Platform Scans
               </Typography>
-              <Box sx={{ minWidth: 280 }}>
+              <Box sx={{ width: { xs: "100%", sm: "auto" }, minWidth: { xs: "100%", sm: 280 } }}>
                 <TextField
                   fullWidth
                   size="small"
@@ -764,7 +769,7 @@ export const AdminDashboard: React.FC = () => {
                 </Typography>
               </Box>
             ) : (
-              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px" }}>
+              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px", overflowX: "auto" }}>
                 <Table>
                   <TableHead sx={{ backgroundColor: "#F3F4F6" }}>
                     <TableRow>
@@ -849,7 +854,7 @@ export const AdminDashboard: React.FC = () => {
               <Button
                 variant="contained"
                 onClick={handleOpenCreateQuiz}
-                sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700, "&:hover": { backgroundColor: "#222222" } }}
+                sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700, width: { xs: "100%", sm: "auto" }, "&:hover": { backgroundColor: "#222222" } }}
               >
                 + Create New Quiz
               </Button>
@@ -866,7 +871,7 @@ export const AdminDashboard: React.FC = () => {
                 </Typography>
               </Box>
             ) : (
-              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px" }}>
+              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px", overflowX: "auto" }}>
                 <Table>
                   <TableHead sx={{ backgroundColor: "#F3F4F6" }}>
                     <TableRow>
@@ -929,7 +934,7 @@ export const AdminDashboard: React.FC = () => {
               <Button
                 variant="contained"
                 onClick={handleOpenCreateArticle}
-                sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700, "&:hover": { backgroundColor: "#222222" } }}
+                sx={{ backgroundColor: "#000000", color: "#FFFFFF", fontWeight: 700, width: { xs: "100%", sm: "auto" }, "&:hover": { backgroundColor: "#222222" } }}
               >
                 + Create New Article
               </Button>
@@ -946,7 +951,7 @@ export const AdminDashboard: React.FC = () => {
                 </Typography>
               </Box>
             ) : (
-              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px" }}>
+              <TableContainer component={Paper} sx={{ backgroundColor: "#FFFFFF", borderRadius: "8px", overflowX: "auto" }}>
                 <Table>
                   <TableHead sx={{ backgroundColor: "#F3F4F6" }}>
                     <TableRow>
@@ -1012,14 +1017,17 @@ export const AdminDashboard: React.FC = () => {
               backgroundColor: "#FFFFFF !important",
               color: "#000000 !important",
               borderRadius: "16px",
+              m: { xs: 1.5, sm: 2 },
+              width: { xs: "calc(100% - 24px)", sm: "auto" },
+              maxHeight: "90vh",
             },
           }}
         >
-          <Box component="form" onSubmit={handleCreateQuiz} sx={{ p: 2 }}>
-            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: "1.35rem" }}>
+          <Box component="form" onSubmit={handleCreateQuiz} sx={{ p: { xs: 1.5, sm: 2 }, display: "flex", flexDirection: "column", maxHeight: "90vh" }}>
+            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: "1.35rem", px: { xs: 1, sm: 3 } }}>
               Create New Quiz
             </DialogTitle>
-            <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1 }}>
+            <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1, px: { xs: 1, sm: 3 }, overflowY: "auto", flex: 1 }}>
               {dialogError && (
                 <Alert severity="error" sx={{ borderRadius: "8px" }}>
                   {dialogError}
@@ -1067,7 +1075,7 @@ export const AdminDashboard: React.FC = () => {
                 sx={dialogInputStyles}
               />
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2 }}>
+            <DialogActions sx={{ px: { xs: 1, sm: 3 }, pb: 2, pt: 1, borderTop: "1px solid #E5E7EB" }}>
               <Button onClick={() => setQuizDialogOpen(false)} sx={{ color: "#4B5563", fontWeight: 600 }}>
                 Cancel
               </Button>
@@ -1091,14 +1099,17 @@ export const AdminDashboard: React.FC = () => {
               backgroundColor: "#FFFFFF !important",
               color: "#000000 !important",
               borderRadius: "16px",
+              m: { xs: 1.5, sm: 2 },
+              width: { xs: "calc(100% - 24px)", sm: "auto" },
+              maxHeight: "92vh",
             },
           }}
         >
-          <Box component="form" onSubmit={handleAddQuestionSubmit} sx={{ p: 2 }}>
-            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: "1.35rem" }}>
+          <Box component="form" onSubmit={handleAddQuestionSubmit} sx={{ p: { xs: 1.5, sm: 2 }, display: "flex", flexDirection: "column", maxHeight: "92vh" }}>
+            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: { xs: "1.15rem", sm: "1.35rem" }, px: { xs: 1, sm: 3 } }}>
               Add Question to Quiz #{activeQuizIdForQuestion}
             </DialogTitle>
-            <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1 }}>
+            <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1, px: { xs: 1, sm: 3 }, overflowY: "auto", flex: 1 }}>
               {dialogError && (
                 <Alert severity="error" sx={{ borderRadius: "8px" }}>
                   {dialogError}
@@ -1210,7 +1221,7 @@ export const AdminDashboard: React.FC = () => {
                 </RadioGroup>
               </Box>
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2 }}>
+            <DialogActions sx={{ px: { xs: 1, sm: 3 }, pb: 2, pt: 1, borderTop: "1px solid #E5E7EB" }}>
               <Button onClick={() => setQuestionDialogOpen(false)} sx={{ color: "#4B5563", fontWeight: 600 }}>
                 Cancel
               </Button>
@@ -1234,14 +1245,17 @@ export const AdminDashboard: React.FC = () => {
               backgroundColor: "#FFFFFF !important",
               color: "#000000 !important",
               borderRadius: "16px",
+              m: { xs: 1.5, sm: 2 },
+              width: { xs: "calc(100% - 24px)", sm: "auto" },
+              maxHeight: "92vh",
             },
           }}
         >
-          <Box component="form" onSubmit={handleSaveArticle} sx={{ p: 2 }}>
-            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: "1.35rem" }}>
+          <Box component="form" onSubmit={handleSaveArticle} sx={{ p: { xs: 1.5, sm: 2 }, display: "flex", flexDirection: "column", maxHeight: "92vh" }}>
+            <DialogTitle sx={{ color: "#000000 !important", fontWeight: 800, fontSize: { xs: "1.15rem", sm: "1.35rem" }, px: { xs: 1, sm: 3 } }}>
               {editingArticleId ? `Edit Article #${editingArticleId}` : "Create New Article"}
             </DialogTitle>
-            <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1 }}>
+            <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1, px: { xs: 1, sm: 3 }, overflowY: "auto", flex: 1 }}>
               {dialogError && (
                 <Alert severity="error" sx={{ borderRadius: "8px" }}>
                   {dialogError}
@@ -1290,7 +1304,7 @@ export const AdminDashboard: React.FC = () => {
                 sx={dialogInputStyles}
               />
             </DialogContent>
-            <DialogActions sx={{ px: 3, pb: 2 }}>
+            <DialogActions sx={{ px: { xs: 1, sm: 3 }, pb: 2, pt: 1, borderTop: "1px solid #E5E7EB" }}>
               <Button onClick={() => setArticleDialogOpen(false)} sx={{ color: "#4B5563", fontWeight: 600 }}>
                 Cancel
               </Button>

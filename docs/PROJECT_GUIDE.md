@@ -560,7 +560,7 @@ Because our database uses `ON DELETE CASCADE`, MySQL automatically cleans up all
 
 ## How to Test Phase 3: Contact Us Module
 
-The Contact Us module enables public visitors to submit inquiries or scam reports, and administrators to review and manage resolution workflows.
+The Contact Us module enables public visitors to submit inquiries or scam reports, and administrators to review, search, and delete messages.
 
 ---
 
@@ -586,12 +586,10 @@ Expected: `201 Created`
     "id": 3,
     "name": "Amit Deshmukh",
     "email": "amit.d@example.com",
-    "subject": "Suspicious Part-time Job Offer on Telegram",
-    "status": "new"
+    "subject": "Suspicious Part-time Job Offer on Telegram"
   }
 }
 ```
-Notice: The newly created message automatically has `status: "new"`.
 
 ---
 
@@ -612,10 +610,8 @@ Expected: `200 OK`
       "email": "amit.d@example.com",
       "subject": "Suspicious Part-time Job Offer on Telegram",
       "message": "...",
-      "status": "new",
       "created_at": "..."
-    },
-    ...
+    }
   ]
 }
 ```
@@ -623,13 +619,7 @@ Notice: Ordered with the newest inquiries at the top (`ORDER BY created_at DESC`
 
 ---
 
-### Test 25: Filter by Status and Search Keyword (Admin Only)
-Filter for only unread/new messages:
-```
-GET http://localhost:5000/api/contact?status=new
-```
-Expected: Returns only messages where `status === "new"`.
-
+### Test 25: Search Keyword Across Messages (Admin Only)
 Search across name, email, subject, or message:
 ```
 GET http://localhost:5000/api/contact?search=telegram
@@ -638,24 +628,23 @@ Expected: Returns messages containing the word "telegram".
 
 ---
 
-### Test 26: Update Message Status (Admin Only)
-Mark the inquiry as `read` or `resolved`:
+### Test 26: View Single Message Details (Admin Only)
+Fetch complete message details by ID:
 ```
-PATCH http://localhost:5000/api/contact/3/status
-Content-Type: application/json
-
-{
-  "status": "resolved"
-}
+GET http://localhost:5000/api/contact/3
 ```
 Expected: `200 OK`
 ```json
 {
   "success": true,
-  "message": "Message status updated to 'resolved' successfully",
+  "message": "Contact message retrieved successfully",
   "data": {
     "id": 3,
-    "status": "resolved"
+    "name": "Amit Deshmukh",
+    "email": "amit.d@example.com",
+    "subject": "Suspicious Part-time Job Offer on Telegram",
+    "message": "...",
+    "created_at": "..."
   }
 }
 ```
@@ -1023,10 +1012,10 @@ git push origin your-branch-name
 |-------|---------------|--------|
 | **1. AUTH** | Register, Login, Logout, JWT, RBAC | ✅ Done |
 | **2. Content Manager** | Admin CRUD for Quiz questions + Articles + Anti-cheat grading | ✅ Done |
-| **3. Contact Us** | Contact form submission + admin review status | ✅ Done |
+| **3. Contact Us** | Contact form submission + admin review & search | ✅ Done |
 | **4. Analyze Regex** | Message analysis with regex patterns + Google Safe Browsing + Scan history | ✅ Done |
-| **5. Frontend Static** | Responsive Navbar, Footer, Home page, About Us | ⏳ Next |
-| **6. Frontend Dynamic** | Auth Context, Login/Register UI, Quiz UI, Admin Dashboard | ⬜ Pending |
+| **5. Frontend Static** | Responsive Navbar, Footer, Home page, About Us | ✅ Done |
+| **6. Frontend Dynamic** | Auth Context, Login/Register UI, Quiz UI, Admin Dashboard | ✅ Done |
 
 ---
 
@@ -1054,7 +1043,7 @@ git push origin your-branch-name
 |---|---|---|---|---|
 | GET | `/api/quizzes` | No | All | List quizzes with question count |
 | GET | `/api/quizzes/:id` | No | All | Get quiz questions (answers hidden) |
-| POST | `/api/quizzes/:id/attempts` | Yes | user, admin | Submit answers & get score |
+| POST | `/api/quizzes/:id/attempts` | Optional | All | Submit answers & get score (guest graded, user saved) |
 | GET | `/api/quizzes/attempts/my` | Yes | user, admin | View own past attempts |
 | GET | `/api/quizzes/:id/admin` | Yes | admin | View quiz with answers for editing |
 | POST | `/api/quizzes` | Yes | admin | Create new quiz |
@@ -1068,9 +1057,8 @@ git push origin your-branch-name
 | Method | Endpoint | Auth? | Role | Description |
 |---|---|---|---|---|
 | POST | `/api/contact` | No | All | Submit contact inquiry or fraud report |
-| GET | `/api/contact` | Yes | admin | View all inquiries (`?status=` / `?search=`) |
+| GET | `/api/contact` | Yes | admin | View all inquiries (supports `?search=`) |
 | GET | `/api/contact/:id` | Yes | admin | View single inquiry details |
-| PATCH | `/api/contact/:id/status` | Yes | admin | Update inquiry status (`new`/`read`/`resolved`) |
 | DELETE | `/api/contact/:id` | Yes | admin | Delete inquiry |
 
 ### Scam Analyzer & History (Phase 4 ✅)

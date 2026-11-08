@@ -79,6 +79,7 @@ export const analyzeMessage = async (
   // - UNVERIFIED: URLs are present but Google checking was unavailable or not configured
   // - SAFE: No suspicious patterns detected and URL checking is either not required or completed without a known threat
   let verdict: "SAFE" | "SUSPICIOUS" | "HIGH_RISK" | "UNVERIFIED" = "SAFE";
+  const hasUncheckedUrl = googleReport.urlsChecked.some((u) => u.isThreat === null);
 
   if (googleReport.hasUnsafeUrl) {
     verdict = "HIGH_RISK";
@@ -86,7 +87,7 @@ export const analyzeMessage = async (
     verdict = "SUSPICIOUS";
   } else if (
     extractedUrls.length > 0 &&
-    (googleReport.status === "NOT_CONFIGURED" || googleReport.status === "UNAVAILABLE")
+    (googleReport.status === "NOT_CONFIGURED" || googleReport.status === "UNAVAILABLE" || hasUncheckedUrl)
   ) {
     verdict = "UNVERIFIED";
   } else {

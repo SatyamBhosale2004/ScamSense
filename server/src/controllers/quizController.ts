@@ -83,8 +83,8 @@ const addQuestionSchema = z.object({
     .min(2, "A question must have at least 2 options")
     .max(6, "A question cannot have more than 6 options")
     .refine(
-      (opts) => opts.some((opt) => opt.is_correct === true),
-      "At least one option must be marked as correct (is_correct: true)"
+      (opts) => opts.filter((opt) => opt.is_correct === true).length === 1,
+      "Exactly one option must be marked as correct (is_correct: true)"
     ),
 });
 
@@ -92,7 +92,15 @@ const addQuestionSchema = z.object({
 const updateQuestionSchema = z.object({
   question_text: z.string().min(1).trim().optional(),
   explanation: z.string().trim().optional(),
-  options: z.array(optionSchema).min(2).max(6).optional(),
+  options: z
+    .array(optionSchema)
+    .min(2, "A question must have at least 2 options")
+    .max(6, "A question cannot have more than 6 options")
+    .refine(
+      (opts) => opts.filter((opt) => opt.is_correct === true).length === 1,
+      "Exactly one option must be marked as correct (is_correct: true)"
+    )
+    .optional(),
 });
 
 // Schema for submitting Quiz answers
@@ -582,34 +590,44 @@ export const addQuestionToQuiz = async (req: Request, res: Response): Promise<vo
     return;
   }
 
-  // Step 4: Insert the question row
-  const [questionResult] = await pool.execute<ResultSetHeader>(
-    "INSERT INTO questions (quiz_id, question_text, explanation) VALUES (?, ?, ?)",
-    [quizId, question_text, explanation]
-  );
+  // Step 4: Use a database transaction to insert question and options atomically
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
 
-  const questionId = questionResult.insertId;
-
-  // Step 5: Insert all options for this question
-  for (const opt of options) {
-    await pool.execute(
-      "INSERT INTO question_options (question_id, option_text, is_correct) VALUES (?, ?, ?)",
-      [questionId, opt.option_text, opt.is_correct ? 1 : 0]
+    const [questionResult] = await connection.execute<ResultSetHeader>(
+      "INSERT INTO questions (quiz_id, question_text, explanation) VALUES (?, ?, ?)",
+      [quizId, question_text, explanation]
     );
-  }
 
-  // Step 6: Respond with 201 Created
-  res.status(201).json({
-    success: true,
-    message: "Question and options added successfully",
-    data: {
-      id: questionId,
-      quiz_id: quizId,
-      question_text,
-      explanation,
-      options,
-    },
-  });
+    const questionId = questionResult.insertId;
+
+    for (const opt of options) {
+      await connection.execute(
+        "INSERT INTO question_options (question_id, option_text, is_correct) VALUES (?, ?, ?)",
+        [questionId, opt.option_text, opt.is_correct ? 1 : 0]
+      );
+    }
+
+    await connection.commit();
+
+    res.status(201).json({
+      success: true,
+      message: "Question and options added successfully",
+      data: {
+        id: questionId,
+        quiz_id: quizId,
+        question_text,
+        explanation,
+        options,
+      },
+    });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 };
 
 // ============================================================
@@ -657,47 +675,57 @@ export const updateQuestion = async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  // Step 4: Update question fields if provided
-  if (question_text || explanation) {
-    const updates: string[] = [];
-    const values: (string | number)[] = [];
+  // Step 4: Use a database transaction to update question and options atomically
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
 
-    if (question_text) {
-      updates.push("question_text = ?");
-      values.push(question_text);
-    }
-    if (explanation) {
-      updates.push("explanation = ?");
-      values.push(explanation);
-    }
-    values.push(questionId);
+    if (question_text || explanation) {
+      const updates: string[] = [];
+      const values: (string | number)[] = [];
 
-    await pool.execute(
-      `UPDATE questions SET ${updates.join(", ")} WHERE id = ?`,
-      values
-    );
-  }
+      if (question_text) {
+        updates.push("question_text = ?");
+        values.push(question_text);
+      }
+      if (explanation) {
+        updates.push("explanation = ?");
+        values.push(explanation);
+      }
+      values.push(questionId);
 
-  // Step 5: Replace options if options array was provided
-  if (options && options.length >= 2) {
-    // Delete existing options
-    await pool.execute("DELETE FROM question_options WHERE question_id = ?", [
-      questionId,
-    ]);
-
-    // Insert new options
-    for (const opt of options) {
-      await pool.execute(
-        "INSERT INTO question_options (question_id, option_text, is_correct) VALUES (?, ?, ?)",
-        [questionId, opt.option_text, opt.is_correct ? 1 : 0]
+      await connection.execute(
+        `UPDATE questions SET ${updates.join(", ")} WHERE id = ?`,
+        values
       );
     }
-  }
 
-  res.status(200).json({
-    success: true,
-    message: "Question updated successfully",
-  });
+    // Replace options if options array was provided
+    if (options && options.length >= 2) {
+      await connection.execute("DELETE FROM question_options WHERE question_id = ?", [
+        questionId,
+      ]);
+
+      for (const opt of options) {
+        await connection.execute(
+          "INSERT INTO question_options (question_id, option_text, is_correct) VALUES (?, ?, ?)",
+          [questionId, opt.option_text, opt.is_correct ? 1 : 0]
+        );
+      }
+    }
+
+    await connection.commit();
+
+    res.status(200).json({
+      success: true,
+      message: "Question updated successfully",
+    });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 };
 
 // ============================================================

@@ -30,8 +30,9 @@ CREATE TABLE IF NOT EXISTS users (
 -- Email:    admin@scamsense.com
 -- Password: Admin@123
 -- The hash below was generated with: bcrypt.hash("Admin@123", 10)
+-- NOTE: Change this default admin password immediately before public deployment!
 INSERT IGNORE INTO users (id, name, email, password, role) VALUES
-(1, 'Admin', 'admin@scamsense.com', '$2b$10$xYy1J2Re1/N5EcjKd7S1jeyjh.jHTgZtfQXfR9soHG7Hqu3RVU.rC', 'admin');
+(1, 'Admin', 'admin@scamsense.com', '$2b$10$crmpDgnRTcoB7Z8Xwl3eSeltC0RNWl6rpikU6KaOEwJbo/PRhR2mu', 'admin');
 
 -- ============================================================
 -- 2. Articles table — Stores educational cybersecurity articles

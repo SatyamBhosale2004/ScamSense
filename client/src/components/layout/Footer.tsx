@@ -83,7 +83,7 @@ export const Footer: React.FC = () => {
               </Link>
             </Box>
 
-            {/* Column 2: Scan, Quiz */}
+            {/* Column 2: Scan, Quiz, Articles */}
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
               <Link
                 to="/scan"
@@ -96,6 +96,12 @@ export const Footer: React.FC = () => {
                 className="text-white hover:text-[#E7FE55] transition-colors font-semibold text-xl sm:text-2xl no-underline"
               >
                 Quiz
+              </Link>
+              <Link
+                to="/articles"
+                className="text-white hover:text-[#E7FE55] transition-colors font-semibold text-xl sm:text-2xl no-underline"
+              >
+                Articles
               </Link>
             </Box>
           </Stack>

@@ -7,7 +7,6 @@
 //   Admin Only:
 //     GET    /api/contact            → authenticate + authorize("admin") → getAllContactMessages()
 //     GET    /api/contact/:id        → authenticate + authorize("admin") → getContactMessageById()
-//     PATCH  /api/contact/:id/status → authenticate + authorize("admin") → updateMessageStatus()
 //     DELETE /api/contact/:id        → authenticate + authorize("admin") → deleteContactMessage()
 // ============================================================
 
@@ -16,7 +15,6 @@ import {
   submitContactMessage,
   getAllContactMessages,
   getContactMessageById,
-  updateMessageStatus,
   deleteContactMessage,
 } from "../controllers/contactController.js"; // controller functions
 import { authenticate, authorize } from "../middleware/authMiddleware.js"; // auth middleware
@@ -31,14 +29,11 @@ router.post("/", submitContactMessage);
 
 // ---- Admin Routes (Login and Admin role required) ----
 
-// GET /api/contact — List all messages with optional ?status= and ?search=
+// GET /api/contact — List all messages with optional ?search=
 router.get("/", authenticate, authorize("admin"), getAllContactMessages);
 
 // GET /api/contact/:id — View single message details
 router.get("/:id", authenticate, authorize("admin"), getContactMessageById);
-
-// PATCH /api/contact/:id/status — Update message status ('new' | 'read' | 'resolved')
-router.patch("/:id/status", authenticate, authorize("admin"), updateMessageStatus);
 
 // DELETE /api/contact/:id — Delete a contact inquiry
 router.delete("/:id", authenticate, authorize("admin"), deleteContactMessage);

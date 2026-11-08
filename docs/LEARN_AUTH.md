@@ -621,6 +621,9 @@ CREATE TABLE IF NOT EXISTS users (
 ### "What is bcrypt?"
 > bcrypt is a password hashing algorithm. It converts a plain text password like `"Admin@123"` into a hash like `"$2b$10$95Yxp7..."`. It's one-way — you can't reverse the hash to get the password. When a user logs in, we hash their input and compare the two hashes.
 
+### "Why did we remove the hardcoded admin password fallback?"
+> Early prototypes sometimes include hardcoded fallback checks (e.g. `if (password === 'Admin@123')`). In production applications, hardcoded credentials are a critical security vulnerability. In ScamSense, all passwords—including the pre-seeded admin account—are verified strictly via `bcrypt.compare` against the hashed value stored in the database. The initial default password (`Admin@123`) is documented for local academic evaluation and must be updated prior to public deployment.
+
 ### "What is JWT?"
 > JWT (JSON Web Token) is a signed token containing user data. After login, we create a JWT with the user's id, email, and role. The server signs it with a secret key. On every protected request, the server verifies the signature to ensure the token hasn't been tampered with.
 
@@ -685,6 +688,6 @@ File: `client/src/pages/LoginPage.tsx`
 File: `client/src/pages/admin/AdminDashboard.tsx`
 
 - If logged in as an **Admin** (`role === 'admin'`), the Navbar reveals an **Admin** link.
-- The Admin Dashboard allows reviewing public inquiries submitted on the Contact page, filtering by status (`new`, `read`, `resolved`), searching keywords, and deleting inquiries via `PATCH /api/contact/:id/status` and `DELETE /api/contact/:id`.
+- The Admin Dashboard allows reviewing public inquiries submitted on the Contact page, searching keywords, and deleting inquiries via `DELETE /api/contact/:id`.
 
 

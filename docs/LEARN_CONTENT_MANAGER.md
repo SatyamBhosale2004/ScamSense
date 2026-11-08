@@ -187,18 +187,22 @@ File: `server/src/routes/articleRoutes.ts`
 
 File: `server/src/controllers/quizController.ts`
 
-### A. Add Question with Multiple Choice Options
+### A. Add Question with Multiple Choice Options & Transaction Integrity
 ```typescript
 const addQuestionSchema = z.object({
   question_text: z.string().min(5).trim(),
   explanation: z.string().min(5).trim(),
   options: z.array(optionSchema).min(2).max(6).refine(
-    (opts) => opts.some((opt) => opt.is_correct === true),
-    "At least one option must be marked as correct (is_correct: true)"
+    (opts) => opts.filter((opt) => opt.is_correct === true).length === 1,
+    "Exactly one option must be marked as correct (is_correct: true)"
   ),
 });
 ```
-- **`.refine(...)`**: A custom Zod rule ensuring an admin cannot create a broken question where all options are false.
+- **`.refine(...)`**: A custom Zod rule ensuring an admin cannot create a broken question with multiple or zero correct choices.
+- **MySQL Transactions (`pool.getConnection()`):**
+  When adding or updating questions with their child options, we use `connection.beginTransaction()`, insert/update the question and its options, and `connection.commit()`. If an error occurs midway, `connection.rollback()` is executed. This prevents orphaned or partially saved questions.
+- **Frontend Submission Validation:**
+  In `client/src/pages/QuizzesPage.tsx`, the client validates that the user has answered all questions before submitting. Unanswered questions or dummy `selectedOptionId: 0` payloads are prevented.
 
 ### B. `getQuizById` (Anti-Cheat Query)
 ```typescript

@@ -44,11 +44,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Check if an existing session cookie is present on app load
-  useEffect(() => {
-    refreshUser();
-  }, []);
-
   const refreshUser = async () => {
     try {
       const res = await fetch("/api/auth/me", {
@@ -68,6 +63,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setLoading(false);
     }
   };
+
+  // Check if an existing session cookie is present on app load
+  useEffect(() => {
+    refreshUser();
+  }, []);
 
   const login = async (
     email: string,

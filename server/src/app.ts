@@ -11,6 +11,7 @@
 import express from "express";         // the Express framework
 import cookieParser from "cookie-parser"; // middleware to parse cookies from requests
 import cors from "cors";              // middleware to allow cross-origin requests
+import { env } from "./config/env.js"; // validated environment settings
 
 import authRoutes from "./routes/authRoutes.js";       // our authentication routes
 import articleRoutes from "./routes/articleRoutes.js"; // educational articles routes
@@ -39,12 +40,23 @@ app.use(express.json({ limit: "20kb" }));
 app.use(cookieParser());
 
 // Enable CORS (Cross-Origin Resource Sharing)
-// Our React frontend runs on localhost:5173 (Vite's default port)
-// Without CORS, the browser blocks requests from the frontend to our API
+// Allows local Vite dev server and configurable production origin
+const allowedOrigins = ["http://localhost:5173", "http://127.0.0.1:5173"];
+if (env.CLIENT_URL && !allowedOrigins.includes(env.CLIENT_URL)) {
+  allowedOrigins.push(env.CLIENT_URL);
+}
+
 app.use(
   cors({
-    origin: "http://localhost:5173", // allow requests from our React frontend
-    credentials: true,               // allow cookies to be sent cross-origin
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. mobile apps, curl, Postman)
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS blocked for origin: ${origin}`));
+      }
+    },
+    credentials: true, // allow cookies to be sent cross-origin
   })
 );
 

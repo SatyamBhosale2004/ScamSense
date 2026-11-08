@@ -83,6 +83,38 @@ GET https://safebrowsing.googleapis.com/v5/urls:search?key=YOUR_API_KEY&urls=ENC
 - **If Google identifies the URL as a threat:** Returns `hasUnsafeUrl: true` with threat details (e.g. `SOCIAL_ENGINEERING` or `MALWARE`).
 - **If Google finds no threat:** Returns `hasUnsafeUrl: false`.
 
+### Step C: Beginner's Guide to Protocol Buffers & Binary Decoding
+
+#### 1. What is Protocol Buffers (Protobuf)?
+While REST APIs typically return text formatted as **JSON**, Google's Safe Browsing API v5 returns raw binary data called **Protocol Buffers**. Protobuf is faster and uses less network bandwidth because numbers and field names are packed as raw binary bytes rather than textual characters like `"url": "https://..."`.
+
+#### 2. What is a Node.js `Buffer`?
+In JavaScript/Node.js, a `Buffer` is a fixed-size chunk of raw memory that holds binary bytes (numbers from `0` to `255`). For example, `Buffer.from(arrayBuf)` stores the exact bytes returned from Google over the HTTP connection.
+
+#### 3. What is a Varint (Variable-Length Quantity)?
+In standard systems, a 32-bit integer always takes 4 bytes, even if the value is just `1`. 
+A **Varint** saves space by using only as many bytes as needed:
+- Each byte uses its lowest 7 bits for the actual number value.
+- The highest bit (the 8th bit, `0x80`) is a **continuation flag**:
+  - `1` means *"more bytes follow for this number"*.
+  - `0` means *"this is the final byte of this number"*.
+Our `readVarint()` function reads bytes until it hits one where `(byte & 0x80) === 0`, shifting bits by 7 each time. If more than 10 bytes are read, it detects an oversized/corrupt number and rejects it.
+
+#### 4. Field Numbers & Wire Types
+Every field in a Protobuf message begins with a **Tag (key)**:
+$$\text{key} = (\text{field\_number} \ll 3) \mid \text{wire\_type}$$
+- **Field Number (`key >> 3`):** Tells which schema field is being sent (e.g., in Google's schema, `threats = 1`).
+- **Wire Type (`key & 7`):** Tells how the data is encoded:
+  - `0 (Varint)`: Used for integers, booleans, and enums (like `ThreatType`).
+  - `2 (Length-Delimited)`: Used for strings, byte arrays, and nested sub-messages. It starts with a varint length `L`, followed by `L` bytes of data.
+  - `1 / 5`: 64-bit and 32-bit fixed numbers (used for timestamps or floats).
+
+#### 5. How Our Custom Decoder Works
+1. `decodeSearchUrlsResponse(buf)` reads tags from the root buffer.
+2. When it encounters Field 1 (`threats`, wire type 2), it reads the length `L` and extracts a sub-buffer for the `ThreatUrl` message.
+3. `decodeThreatUrl(subBuf)` reads Field 1 (`url` string) and Field 2 (repeated `threat_types` enum).
+4. Any unknown threat enum integer is preserved explicitly (e.g. `UNKNOWN_THREAT_TYPE_9`) rather than guessing, and any unchecked link retains `isThreat: null` so it is never falsely labeled safe.
+
 > **Viva Note:** Google Safe Browsing v5 checks the reputation of website addresses (URLs) against Google's threat database. It returns binary Protocol Buffers rather than JSON, which we decode server-side to extract verified threats. It does NOT analyze the plain text of an SMS or email.
 
 ---

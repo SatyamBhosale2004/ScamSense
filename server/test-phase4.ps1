@@ -8,9 +8,24 @@
 #   2. In a new PowerShell terminal, run:
 #        cd server
 #        .\test-phase4.ps1
+#
+# IMPORTANT NOTICE:
+#   These 9 automated checks are local smoke tests for the core engine:
+#   regex rules, safety exceptions, guest/logged-in history persistence,
+#   and CRUD operations.
+#   They DO NOT replace the comprehensive 14 manual Postman tests covering
+#   live Google Safe Browsing API checks, edge cases, and all scanner scenarios.
+#
+# Authentication & Credentials:
+#   - Admin: admin@scamsense.com / Admin@123
+#   - User:  satyam@example.com / Test@123
+#   - Note: The hardcoded admin password fallback was intentionally removed.
+#     Authentication relies solely on bcrypt verification against the MySQL database.
 # ============================================================
 
 $baseUrl = "http://localhost:5000/api"
+$passed = 0
+$failed = 0
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
 Write-Host "   ScamSense — Phase 4 (Scam Analyzer) Verification" -ForegroundColor Cyan
@@ -30,12 +45,15 @@ try {
 
     if ($res1.data.verdict -eq "SAFE") {
         Write-Host " [PASS] Correctly detected as SAFE" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL] Expected SAFE, got $($res1.data.verdict)" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
     Write-Host "Error: Could not reach server. Make sure 'npm run dev' is running!" -ForegroundColor Red
+    $failed++
     exit 1
 }
 
@@ -53,11 +71,14 @@ try {
 
     if ($res2.data.verdict -eq "SUSPICIOUS" -and $res2.data.regexFindings.Count -gt 0) {
         Write-Host " [PASS] Detected as SUSPICIOUS (Found: $($res2.data.regexFindings[0].patternName))" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -74,11 +95,14 @@ try {
 
     if ($res3.data.verdict -eq "SAFE") {
         Write-Host " [PASS] Recognized 'Never share OTP' safety advice -> Classified as SAFE" -ForegroundColor Green
+        $passed++
     } else {
-        Write-Host " [FALSE ALARM] Expected SAFE, got $($res3.data.verdict)" -ForegroundColor Yellow
+        Write-Host " [FAIL] Expected SAFE, got $($res3.data.verdict)" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -95,11 +119,14 @@ try {
 
     if ($res4.data.verdict -eq "SUSPICIOUS") {
         Write-Host " [PASS] Detected as SUSPICIOUS" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -116,11 +143,14 @@ try {
 
     if ($res5.scanId -eq $null) {
         Write-Host " [PASS] Guest scan analyzed on the fly with scanId = null" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL] Guest scan unexpectedly generated a scanId" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -130,6 +160,13 @@ Write-Host "6. Testing Logged-in User Scan & History Saving..." -NoNewline
 $userSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $createdScanId = $null
 try {
+    # If satyam user doesn't exist yet, register first
+    try {
+        Invoke-RestMethod -Uri "$baseUrl/auth/register" -Method Post `
+            -Body (@{ name = "Satyam"; email = "satyam@example.com"; password = "Test@123" } | ConvertTo-Json) `
+            -ContentType "application/json" | Out-Null
+    } catch {}
+
     $null = Invoke-RestMethod -Uri "$baseUrl/auth/login" -Method Post `
         -Body (@{ email = "satyam@example.com"; password = "Test@123" } | ConvertTo-Json) `
         -ContentType "application/json" -WebSession $userSession
@@ -144,11 +181,14 @@ try {
     $createdScanId = $res6.scanId
     if ($createdScanId -ne $null) {
         Write-Host " [PASS] Scan saved to DB with scanId: $createdScanId" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL] Scan was not saved" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -157,9 +197,16 @@ try {
 Write-Host "7. Fetching Personal Scan History (GET /scans)..." -NoNewline
 try {
     $history = Invoke-RestMethod -Uri "$baseUrl/scans" -Method Get -WebSession $userSession
-    Write-Host " [PASS] Retrieved $($history.data.Count) personal scan record(s)" -ForegroundColor Green
+    if ($history.success -and $history.data -ne $null) {
+        Write-Host " [PASS] Retrieved $($history.data.Count) personal scan record(s)" -ForegroundColor Green
+        $passed++
+    } else {
+        Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
+    }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -168,13 +215,16 @@ try {
 Write-Host "8. Fetching Individual Scan Record (GET /scans/$createdScanId)..." -NoNewline
 try {
     $details = Invoke-RestMethod -Uri "$baseUrl/scans/$createdScanId" -Method Get -WebSession $userSession
-    if ($details.data.id -eq $createdScanId) {
+    if ($details.success -and $details.data.id -eq $createdScanId) {
         Write-Host " [PASS] Report contains verdict: $($details.data.verdict)" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 # ------------------------------------------------------------
@@ -185,13 +235,22 @@ try {
     $del = Invoke-RestMethod -Uri "$baseUrl/scans/$createdScanId" -Method Delete -WebSession $userSession
     if ($del.success) {
         Write-Host " [PASS] Scan record deleted successfully" -ForegroundColor Green
+        $passed++
     } else {
         Write-Host " [FAIL]" -ForegroundColor Red
+        $failed++
     }
 } catch {
     Write-Host " [FAIL]" -ForegroundColor Red
+    $failed++
 }
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
-Write-Host "   All Simplified Phase 4 Tests Passed! [9/9 PASS]" -ForegroundColor Green
+Write-Host "   Phase 4 Test Summary: $passed Passed, $failed Failed" -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 Write-Host "============================================================`n" -ForegroundColor Cyan
+
+if ($failed -gt 0) {
+    exit 1
+} else {
+    exit 0
+}

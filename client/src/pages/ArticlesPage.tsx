@@ -213,8 +213,8 @@ export const ArticlesPage: React.FC = () => {
       }
 
       // Check if line is a single numbered or bullet item
-      if (/^(\d+\.|\•|\-)\s*/.test(block)) {
-        const cleanLine = block.replace(/^(\d+\.|\•|\-)\s*/, "");
+      if (/^(\d+\.|•|-)\s*/.test(block)) {
+        const cleanLine = block.replace(/^(\d+\.|•|-)\s*/, "");
         return (
           <Box
             key={idx}

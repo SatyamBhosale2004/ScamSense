@@ -89,15 +89,6 @@ export const ScanPage: React.FC = () => {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
 
-  // Load history whenever user changes (or logs in)
-  useEffect(() => {
-    if (user) {
-      loadHistory();
-    } else {
-      setScanHistory([]);
-    }
-  }, [user]);
-
   const loadHistory = async () => {
     setHistoryLoading(true);
     try {
@@ -115,6 +106,13 @@ export const ScanPage: React.FC = () => {
       setHistoryLoading(false);
     }
   };
+
+  // Load history whenever user changes (or logs in)
+  useEffect(() => {
+    if (user) {
+      loadHistory();
+    }
+  }, [user]);
 
   // Submit message to backend POST /api/analyze
   const handleAnalyze = async (e: React.FormEvent) => {

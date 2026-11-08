@@ -61,6 +61,9 @@ const envSchema = z.object({
 
   // Sender email address / display name
   EMAIL_FROM: z.string().optional().default(""),
+
+  // Frontend client origin URL for CORS (defaults to Vite dev server)
+  CLIENT_URL: z.string().optional().default("http://localhost:5173"),
 });
 
 // ---- Validate process.env against our schema ----

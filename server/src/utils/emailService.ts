@@ -45,7 +45,9 @@ const createTransporter = (): Transporter => {
       user: env.SMTP_USER,
       pass: env.SMTP_PASS,
     },
-    connectionTimeout: 10000, // 10s timeout
+    connectionTimeout: 10000, // 10s connection timeout
+    greetingTimeout: 5000,    // 5s greeting timeout
+    socketTimeout: 10000,     // 10s socket timeout
   });
 };
 

@@ -19,7 +19,7 @@ This document provides a line-by-line educational explanation of the **Contact U
 
 A key CDAC project requirement is enabling two-way communication between users and platform administrators:
 - **Public Visitors / Students:** Can report suspicious phone numbers, lottery emails, fake job offers, or submit questions. No login is forced so victims can reach out immediately.
-- **Platform Administrators (`admin`):** Access an administrative inbox to review reports, filter by status (`new`, `read`, `resolved`), search by keywords, and manage issue resolution.
+- **Platform Administrators (`admin`):** Access an administrative inbox to review reports, search by keywords, view full details, and delete resolved inquiries.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -31,17 +31,16 @@ A key CDAC project requirement is enabling two-way communication between users a
          │                                              │
          ▼                                              ▼
    Fills form on React:                          Reviews Admin Inbox:
-   • Name                                        • GET /api/contact?status=new
-   • Email                                       • Search by keyword
+   • Name                                        • GET /api/contact
+   • Email                                       • Search by keyword (?search=...)
    • Subject                                            │
    • Message                                            ▼
          │                                       Inspects inquiry details:
          ▼                                       • GET /api/contact/:id
    POST /api/contact                                    │
          │                                              ▼
-         ▼                                       Updates ticket progress:
-   MySQL Database                                • PATCH /api/contact/:id/status
-   (status: 'new') ────────────────────────────►   (status: 'read' / 'resolved')
+         ▼                                       Deletes handled inquiry:
+   MySQL Database ─────────────────────────────► • DELETE /api/contact/:id
 ```
 
 ---
@@ -62,11 +61,9 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 ```
 
 > **Note on Schema Evolution:**  
-> The schema was streamlined to drop the `status` column (`ALTER TABLE contact_messages DROP COLUMN status;`). In the redesigned admin panel, inquiries are displayed directly with full search and instant delete capability, avoiding unnecessary ticket-state dropdown overhead for a student-level portal.
+> The schema was intentionally streamlined to drop the legacy `status` column (`ALTER TABLE contact_messages DROP COLUMN status;`). In the redesigned admin panel, inquiries are displayed directly with full search and instant delete capability, avoiding unnecessary ticket-state dropdown overhead for a student-level portal.
 
-### Why use `ENUM('new', 'read', 'resolved')`?
-- **Data Integrity:** Prevents invalid status strings from entering the database (e.g. typing `"done"` or `"closed"` when the application expects `"resolved"`).
-- **Default State:** Any new contact message automatically begins in the `'new'` state without requiring manual assignment in the query.
+- **Data Integrity:** Parameterized queries and strict Zod bounds ensure valid names, emails, and lengths.
 - **Audit Timestamp:** `created_at` records the exact moment the incident or inquiry was logged.
 
 ---
@@ -91,23 +88,17 @@ const submitContactSchema = z.object({
 ### B. `submitContactMessage` (Public)
 ```typescript
 const [insertResult] = await pool.execute<ResultSetHeader>(
-  "INSERT INTO contact_messages (name, email, subject, message, status) VALUES (?, ?, ?, ?, 'new')",
+  "INSERT INTO contact_messages (name, email, subject, message) VALUES (?, ?, ?, ?)",
   [name, email, subject, message]
 );
 ```
 - **Public Endpoint:** Doesn't require `authenticate` middleware, allowing anyone needing assistance to contact the platform.
 - **Safe Insertion:** Parameterized placeholders (`?`) prevent SQL injection attacks.
-- **Status `'new'`:** Hardcoded as initial state on insertion.
 
 ### C. `getAllContactMessages` (Admin Only)
 ```typescript
-let query = "SELECT id, name, email, subject, message, status, created_at FROM contact_messages WHERE 1=1";
-const params: (string | number)[] = [];
-
-if (status) {
-  query += " AND status = ?";
-  params.push(status.toLowerCase().trim());
-}
+let query = "SELECT id, name, email, subject, message, created_at FROM contact_messages WHERE 1=1";
+const params: string[] = [];
 
 if (search) {
   query += " AND (name LIKE ? OR email LIKE ? OR subject LIKE ? OR message LIKE ?)";
@@ -117,17 +108,12 @@ if (search) {
 
 query += " ORDER BY created_at DESC";
 ```
-- **Dynamic Filtering:** Supports `?status=new` or keyword search across sender name, email, subject, and message content.
+- **Dynamic Search:** Supports keyword search across sender name, email, subject, and message content.
 - **`ORDER BY created_at DESC`**: Newest inquiries are displayed first at the top of the admin dashboard.
 
-### D. `updateMessageStatus` (Admin Only)
-```typescript
-const updateStatusSchema = z.object({
-  status: z.enum(["new", "read", "resolved"]),
-});
-```
-- Validates that the status update is strictly one of the three allowable states.
-- Updates the row in MySQL and returns the updated object.
+### D. `getContactMessageById` & `deleteContactMessage` (Admin Only)
+- Fetches full details for a single inquiry.
+- Allows admins to delete handled messages cleanly.
 
 ---
 
@@ -138,9 +124,8 @@ File: `server/src/routes/contactRoutes.ts`
 | Method | Endpoint | Protection | Description |
 |---|---|---|---|
 | `POST` | `/api/contact` | Public | Submit a new contact message |
-| `GET` | `/api/contact` | `authenticate`, `authorize("admin")` | List inquiries (filter & search) |
+| `GET` | `/api/contact` | `authenticate`, `authorize("admin")` | List inquiries (supports `?search=`) |
 | `GET` | `/api/contact/:id` | `authenticate`, `authorize("admin")` | Inspect single inquiry |
-| `PATCH` | `/api/contact/:id/status` | `authenticate`, `authorize("admin")` | Update status (`read`/`resolved`) |
 | `DELETE` | `/api/contact/:id` | `authenticate`, `authorize("admin")` | Remove inquiry |
 
 ### Why use `PATCH` instead of `PUT` for status updates?
@@ -166,8 +151,8 @@ File: `server/src/routes/contactRoutes.ts`
 ### Q1: Why is the contact submission endpoint public, while listing is protected?
 **Answer:** "The submission endpoint must be accessible to any visitor or victim seeking guidance on a potential scam without requiring them to register an account first. However, reading submitted messages contains private user details and fraud reports, so viewing and managing messages is strictly restricted to authenticated Administrators using our RBAC middleware."
 
-### Q2: What is the difference between PUT and PATCH in your API?
-**Answer:** "We use `PUT` for updating complete records (like editing an entire article's title, category, and content in Phase 2). We use `PATCH` for partial state updates (like updating only the `status` of a contact message from `'new'` to `'read'` or `'resolved'`)."
+### Q2: What is the difference between PUT and DELETE in your Contact and Content APIs?
+**Answer:** "We use `PUT` for idempotently updating existing resources (like updating quiz metadata or an article's title and content in Phase 2). We use `DELETE` to cleanly remove resources (such as removing a resolved contact inquiry or a test quiz) while foreign key cascade constraints handle child records in MySQL."
 
 ### Q3: How do you prevent SQL injection when searching messages?
 **Answer:** "We use parameterized queries through MySQL2's connection pool. When constructing search conditions with `LIKE ?`, the wildcard string (`%keyword%`) is passed inside the parameters array. MySQL handles it purely as literal data, preventing any SQL command execution."
